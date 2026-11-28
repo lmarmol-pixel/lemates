@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>El chismoso del código</title>
+<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css">
+<style>
+@font-face{font-family:Nunito;font-weight:900;src:url(node_modules/@fontsource/nunito/files/nunito-latin-900-normal.woff2)}
+@font-face{font-family:Nunito;font-weight:800;src:url(node_modules/@fontsource/nunito/files/nunito-latin-800-normal.woff2)}
+:root{--blue:#4da3ff;--pink:#ff5fa8;--green:#34b44a;--yellow:#ffd200;--red:#ff3b30;--ink:#121212}
+html,body{margin:0;background:#121212;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:#121212;font-family:Nunito,sans-serif;color:#fff}
+canvas{position:absolute;inset:0}
+.layer{position:absolute;inset:0;pointer-events:none}
+.persp{perspective:1600px}
+.abs{position:absolute;opacity:0}
+.vig{background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 58%,rgba(0,0,0,.5) 100%)}
+/* watermark: fixed, never animated, always on top */
+#wm{position:absolute;left:40px;top:40px;width:150px;height:150px;opacity:.9;z-index:100}
+#wm img{width:100%;height:100%;border-radius:50%}
+.headline{left:70px;right:70px;top:250px;text-align:center;font-weight:900;font-size:80px;line-height:1.08;transform-origin:50% 100%;text-shadow:0 8px 0 rgba(0,0,0,.4)}
+.hl-y{color:var(--yellow)}
+#board{left:40px;top:300px;width:1000px;height:1320px;border-radius:40px;background:#1b3427;border:10px solid #6b4a2b;box-sizing:border-box;box-shadow:0 20px 0 rgba(0,0,0,.4);transform-origin:50% 0}
+#board .cell{position:absolute;width:70px;text-align:center;font-weight:900;color:#fff}
+.dig{top:70px;font-size:88px;line-height:100px}
+.wch{top:200px;font-size:38px;line-height:58px;height:58px;border-radius:16px;color:#121212!important}
+.prod{top:290px;font-size:46px;line-height:60px}
+#counter{position:absolute;left:300px;top:390px;width:400px;height:150px;border-radius:30px;background:#0e1f16;border:6px solid #3d6b4f;text-align:center;font-weight:900;font-size:120px;line-height:150px;color:#fff;font-variant-numeric:tabular-nums}
+#nline{position:absolute;left:0;top:600px}
+.formula{left:0;right:0;text-align:center;color:#fff}
+.formula .katex{font-size:1em}
+.plate{display:inline-block;background:#fffaf0;color:#121212;border-radius:30px;padding:26px 34px;box-shadow:0 14px 0 rgba(0,0,0,.35)}
+.stamp{left:120px;right:120px;top:330px;text-align:center;font-weight:900;font-size:96px;white-space:nowrap;color:var(--yellow);border:12px solid var(--yellow);border-radius:28px;padding:20px 10px;background:rgba(18,18,18,.85)}
+.big{transform-origin:50% 50%}
+.pip{inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,59,48,.0) 30%,rgba(255,59,48,.55) 100%)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1080" height="1920"></canvas>
+  <div class="layer vig"></div>
+  <div class="layer abs pip" id="pip"></div>
+  <div class="layer persp" id="ui">
+    <div class="abs headline" id="h1">El último número del código de barras es un <span class="hl-y">chismoso</span>.</div>
+
+    <div class="abs big" id="chis" style="left:340px;top:640px;width:400px;height:520px"></div>
+    <div class="abs" id="note" style="left:90px;top:1140px;width:560px;height:520px"></div>
+    <div class="abs" id="milk" style="left:700px;top:1300px;width:220px;height:330px"></div>
+    <div class="abs" id="lock" style="left:400px;top:700px;width:280px;height:340px;transform-origin:0 0"></div>
+
+    <div class="abs" id="board">
+      <div id="cells"></div>
+      <div id="counter">0</div>
+      <svg id="nline" width="980" height="300" viewBox="0 0 980 300"></svg>
+      <div class="abs formula" id="fA" style="top:960px;font-size:38px"></div>
+      <div class="abs formula" id="fB" style="top:980px;font-size:64px"></div>
+      <div class="abs formula" id="fC" style="top:960px;font-size:46px"></div>
+      <div id="grid" class="abs" style="left:0;top:60px;width:980px;height:800px"></div>
+      <div class="abs formula" id="fD" style="top:960px;font-size:38px"></div>
+    </div>
+    <div class="abs stamp" id="stamp">Pero… ¿por qué?</div>
+    <div class="abs" id="codes" style="inset:0;opacity:1"></div>
+    <div class="abs" id="calc" style="left:110px;top:1180px;width:330px;height:470px;transform-origin:50% 100%"></div>
+    <div class="abs" id="bub" style="left:500px;top:1240px;width:470px;height:300px;transform-origin:0 100%"></div>
+    <div class="abs" id="chis2" style="left:770px;top:880px;width:230px;height:300px"></div>
+  </div>
+  <div id="wm"><img src="logo.png"></div>
+</div>
+<script src="node_modules/katex/dist/katex.min.js"></script>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const W=1080,H=1920, SP=1.12;               // narration was sped up by 1.12
+const clamp01=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,t)=>a+(b-a)*t, seg=(t,a,b)=>clamp01((t-a)/(b-a));
+const sm=x=>{x=clamp01(x);return x*x*(3-2*x)}, ioc=x=>{x=clamp01(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const oback=(x,s=1.8)=>{x=clamp01(x);const c=s+1;return 1+c*Math.pow(x-1,3)+s*Math.pow(x-1,2)};
+const pulse=(t,a,b,fi=.25,fo=.25)=>Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));
+const $=id=>document.getElementById(id);
+const K=s=>katex.renderToString(s,{throwOnError:false});
+
+/* ================= data ================= */
+const D=[7,4,6,0,1,2,3,4,5,6,7,8], WT=D.map((_,i)=>i%2?3:1), PR=D.map((d,i)=>d*WT[i]);
+const CHECK=9;
+function ean13(code12){const s=code12.split('').reduce((a,c,i)=>a+(+c)*(i%2?3:1),0);return code12+((10-s%10)%10);}
+const Lc=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+const Gc=Lc.map(p=>p.split('').reverse().map(b=>b==='1'?'0':'1').join('')).map(p=>p); // G = reverse of R
+const Rc=Lc.map(p=>p.split('').map(b=>b==='1'?'0':'1').join(''));
+const Gc2=Rc.map(p=>p.split('').reverse().join(''));
+const PAR=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+function eanBits(code){const d=code.split('').map(Number);let b='101';const p=PAR[d[0]];
+  for(let i=1;i<=6;i++) b+=(p[i-1]==='L'?Lc:Gc2)[d[i]]; b+='01010'; for(let i=7;i<=12;i++) b+=Rc[d[i]]; return b+'101';}
+function barcodeSVG(code,w=300,h=170,bg='#fff'){const bits=eanBits(code);const mw=w/(bits.length+14);let r='';
+  for(let i=0;i<bits.length;i++) if(bits[i]==='1'){const guard=(i<3||(i>=45&&i<50)||i>=92);r+=`<rect x="${(i+7)*mw}" y="10" width="${mw+0.3}" height="${h-(guard?40:56)}" fill="#121212"/>`;}
+  const txt=`${code[0]}  ${code.slice(1,7)}  ${code.slice(7)}`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="14" fill="${bg}"/>${r}<text x="${w/2}" y="${h-12}" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="${h*0.17}" fill="#121212" letter-spacing="2">${txt}</text></svg>`;}
+
+/* ================= 2D assets ================= */
+function chisSVG(id){return `<svg viewBox="0 0 400 520" width="400" height="520">
+ <defs><radialGradient id="g${id}"><stop offset="0" stop-color="#ffd200" stop-opacity=".55"/><stop offset="1" stop-color="#ffd200" stop-opacity="0"/></radialGradient></defs>
+ <circle class="glow" cx="200" cy="250" r="230" fill="url(#g${id})"/>
+ <text x="200" y="430" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="520" fill="#ffd200" stroke="#121212" stroke-width="18" paint-order="stroke">9</text>
+ <g class="eyes"><circle cx="150" cy="190" r="36" fill="#fff" stroke="#121212" stroke-width="8"/><circle cx="250" cy="190" r="36" fill="#fff" stroke="#121212" stroke-width="8"/>
+   <circle class="pl" cx="162" cy="194" r="15" fill="#121212"/><circle class="pr" cx="262" cy="194" r="15" fill="#121212"/>
+   <path class="lid" d="M112 172 Q150 150 188 172" stroke="#121212" stroke-width="10" fill="none" stroke-linecap="round"/><path class="lid" d="M212 172 Q250 150 288 172" stroke="#121212" stroke-width="10" fill="none" stroke-linecap="round"/></g>
+ <path class="mouth" d="M160 262 Q200 292 248 252" stroke="#121212" stroke-width="12" fill="none" stroke-linecap="round"/>
+ <g class="hand" opacity="0"><path d="M140 300 L140 250 Q140 232 158 232 L158 222 Q158 206 174 206 Q190 206 190 222 L190 214 Q190 198 206 198 Q222 198 222 214 L222 220 Q222 204 238 204 Q254 204 254 220 L254 236 Q270 226 280 240 Q288 252 270 268 L246 300 Z" fill="#ffb84d" stroke="#121212" stroke-width="9" stroke-linejoin="round"/>
+   <path d="M174 222 L174 252 M206 214 L206 250 M238 220 L238 252" stroke="#121212" stroke-width="6" stroke-linecap="round" opacity=".55"/></g>
+ </svg>`;}
+$('chis').innerHTML=chisSVG('a'); $('chis2').innerHTML=chisSVG('b'); $('chis2').firstChild.setAttribute('width',230);$('chis2').firstChild.setAttribute('height',300);
+$('note').innerHTML=`<svg viewBox="0 0 560 520" width="560" height="520"><rect x="20" y="20" width="520" height="480" rx="26" fill="#fffaf0" stroke="#121212" stroke-width="8"/>
+ ${[...Array(9)].map((_,i)=>`<line x1="60" y1="${110+i*44}" x2="510" y2="${110+i*44}" stroke="#9cc2e8" stroke-width="3"/>`).join('')}
+ ${[...Array(8)].map((_,i)=>`<circle cx="${70+i*60}" cy="20" r="14" fill="none" stroke="#121212" stroke-width="7"/>`).join('')}
+ <g filter="url(#bl)" font-family="Nunito" font-weight="900" fill="#1b2a5a" font-size="38">
+  <text x="70" y="100">7·1 + 4·3 + 6·1 + 0·3 …</text><text x="70" y="188">… + 8·3 = ???</text><text x="70" y="276">??? − ??? = </text><text x="330" y="364" font-size="70" fill="#d42a20">?</text></g>
+ <defs><filter id="bl"><feGaussianBlur stdDeviation="5"/></filter></defs></svg>`;
+$('milk').innerHTML=`<svg viewBox="0 0 220 330" width="220" height="330"><path d="M40 90 L110 30 L180 90 L180 310 L40 310 Z" fill="#fff" stroke="#121212" stroke-width="9" stroke-linejoin="round"/>
+ <path d="M40 90 L180 90" stroke="#121212" stroke-width="7"/><rect x="40" y="150" width="140" height="80" fill="#4da3ff"/><path d="M70 30 L150 30 L110 30" stroke="#121212" stroke-width="9"/>
+ <text x="110" y="205" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="40" fill="#fff">LECHE</text>
+ <g transform="translate(55,245) scale(0.37)">${barcodeSVG('7460123456789',300,150)}</g></svg>`;
+function lockSVG(){return `<svg viewBox="0 0 280 340" width="280" height="340">
+ <g class="shackle"><path d="M80 160 L80 100 A60 60 0 0 1 200 100 L200 160" stroke="#121212" stroke-width="40" fill="none"/><path d="M80 160 L80 100 A60 60 0 0 1 200 100 L200 160" stroke="#cfd3da" stroke-width="24" fill="none"/></g>
+ <rect x="30" y="150" width="220" height="170" rx="30" fill="#ffd200" stroke="#121212" stroke-width="10"/>
+ <text x="140" y="262" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="88" fill="#121212">746</text></svg>`;}
+$('lock').innerHTML=lockSVG();
+$('calc').innerHTML=`<svg viewBox="0 0 330 470" width="330" height="470"><rect x="10" y="10" width="310" height="450" rx="36" fill="#2e2e33" stroke="#121212" stroke-width="8"/>
+ <rect x="40" y="40" width="250" height="100" rx="16" fill="#cfe8c8"/><text x="270" y="118" text-anchor="end" font-family="Nunito" font-weight="900" font-size="64" fill="#121212" class="ct">101</text>
+ ${[...Array(12)].map((_,i)=>{const x=40+(i%3)*88,y=170+Math.floor(i/3)*70;return `<rect x="${x}" y="${y}" width="74" height="56" rx="12" fill="${i===11?'#34b44a':i%3===2?'#ffd200':'#fffaf0'}"/><text x="${x+37}" y="${y+40}" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="32" fill="#121212">${['7','8','9','4','5','6','1','2','3','0','×','='][i]}</text>`}).join('')}</svg>`;
+$('bub').innerHTML=`<svg viewBox="0 0 470 300" width="470" height="300"><path d="M30 20 H440 a20 20 0 0 1 20 20 V200 a20 20 0 0 1 -20 20 H120 L60 280 L70 220 H30 a20 20 0 0 1 -20 -20 V40 a20 20 0 0 1 20 -20Z" fill="#fff" stroke="#121212" stroke-width="8"/>
+ <circle cx="90" cy="120" r="44" fill="url(#av)"/><defs><linearGradient id="av"><stop offset="0" stop-color="#34b44a"/><stop offset="1" stop-color="#ffd200"/></linearGradient></defs>
+ <rect x="160" y="80" width="150" height="20" rx="10" fill="#d9d9d9"/><text class="q" x="330" y="160" font-family="Nunito" font-weight="900" font-size="120" fill="#121212">?</text>
+ <rect x="160" y="125" width="110" height="20" rx="10" fill="#e6e6e6"/></svg>`;
+
+/* board cells */
+const cellsEl=$('cells'); const cells={dig:[],w:[],p:[]};
+const X0=10, CW=70;
+const cx=i=>X0+i*CW;
+for(let i=0;i<12;i++){
+  const d=document.createElement('div');d.className='cell dig';d.style.left=cx(i)+'px';d.textContent=D[i];cellsEl.appendChild(d);cells.dig.push(d);
+  const w=document.createElement('div');w.className='cell wch abs';w.style.left=(cx(i)+4)+'px';w.style.width='62px';w.textContent='×'+WT[i];w.style.background=WT[i]===3?'#ffd200':'#7ee08a';cellsEl.appendChild(w);cells.w.push(w);
+  const p=document.createElement('div');p.className='cell prod abs';p.style.left=cx(i)+'px';p.textContent=PR[i];cellsEl.appendChild(p);cells.p.push(p);}
+const chisCell=document.createElement('div');chisCell.className='cell';chisCell.style.cssText='left:880px;top:30px;width:100px;height:140px';
+chisCell.innerHTML=chisSVG('c');chisCell.firstChild.setAttribute('width',100);chisCell.firstChild.setAttribute('height',140);cellsEl.appendChild(chisCell);
+const sep=document.createElement('div');sep.style.cssText='position:absolute;left:858px;top:60px;width:6px;height:110px;border-radius:3px;background:rgba(255,255,255,.35)';cellsEl.appendChild(sep);
+
+$('fA').innerHTML='<div class="plate">'+K('7\\cdot1+4\\cdot3+6\\cdot1+0\\cdot3+1\\cdot1+2\\cdot3')+'<br>'+K('{}+3\\cdot1+4\\cdot3+5\\cdot1+6\\cdot3+7\\cdot1+8\\cdot3=101')+'</div>';
+$('fB').innerHTML='<div class="plate">'+K('110-101=9')+'</div>';
+$('fC').innerHTML='<div class="plate">'+K('101 + (8-4)\\cdot 3 = 113')+'<br>'+K('120 - 113 = 7 \\neq 9')+'</div>';
+$('fD').innerHTML='<div class="plate" style="line-height:1.6">'+K('0,\\,3,\\,6,\\,9,\\,12,\\,15,\\,18,\\,21,\\,24,\\,27')+'<br>'+K('\\;\\to\\; \\text{terminan en } 0,3,6,9,2,5,8,1,4,7')+'</div>';
+// grid (scene 5)
+const gridEl=$('grid'); const G={d:[],m:[],e:[]};
+for(let i=0;i<10;i++){const x=10+i*96;
+  const a=document.createElement('div');a.className='abs';a.style.cssText=`left:${x}px;top:40px;width:90px;text-align:center;font-weight:900;font-size:80px`;a.textContent=i;gridEl.appendChild(a);G.d.push(a);
+  const m=document.createElement('div');m.className='abs';m.style.cssText=`left:${x}px;top:250px;width:90px;text-align:center;font-weight:900;font-size:58px`;const v=3*i;
+  m.innerHTML=v>=10?`<span style="opacity:.75">${Math.floor(v/10)}</span><span class="end">${v%10}</span>`:`<span class="end">${v}</span>`;gridEl.appendChild(m);G.m.push(m);
+  const e=document.createElement('div');e.className='abs';e.style.cssText=`left:${x+10}px;top:470px;width:70px;height:90px;border-radius:20px;background:#ffd200;color:#121212;text-align:center;font-weight:900;font-size:66px;line-height:90px`;e.textContent=v%10;gridEl.appendChild(e);G.e.push(e);}
+const arrowRow=document.createElement('div');arrowRow.className='abs';arrowRow.style.cssText='left:0;top:150px;width:980px;height:90px';arrowRow.innerHTML=[...Array(10)].map((_,i)=>`<div style="position:absolute;left:${10+i*96}px;width:90px;text-align:center;font-weight:900;font-size:34px;color:#ffd200">↓<br>×3</div>`).join('');gridEl.appendChild(arrowRow);G.arrow=arrowRow;
+const allOk=document.createElement('div');allOk.className='abs';allOk.style.cssText='left:0;top:600px;width:980px;text-align:center';
+allOk.innerHTML=`<svg viewBox="0 0 100 100" width="120" height="120"><circle cx="50" cy="50" r="46" fill="#34b44a" stroke="#121212" stroke-width="4"/><path d="M28 52 L44 67 L73 35" stroke="#fff" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;gridEl.appendChild(allOk);G.ok=allOk;
+
+/* map barcodes overlays */
+const codesEl=$('codes'); const mapCodes=[];
+const extra=['746123409876','746500221133','746880014562','746210077771'];
+[[40,420,-6],[700,470,7],[60,1330,5],[690,1290,-8]].forEach(([x,y,r],i)=>{const el=document.createElement('div');el.className='abs';el.style.left=x+'px';el.style.top=y+'px';
+  el.innerHTML=`<div style="transform:rotate(${r}deg);filter:drop-shadow(0 10px 0 rgba(0,0,0,.4))">${barcodeSVG(ean13(extra[i]),330,180)}</div>`;codesEl.appendChild(el);mapCodes.push(el);});
+
+/* ================= three.js studio ================= */
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1);renderer.setSize(W,H,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x121212);
+const camera=new THREE.PerspectiveCamera(45,W/H,0.05,80);
+scene.add(new THREE.HemisphereLight(0xfff1dc,0x2b2420,1.3));
+const sun=new THREE.DirectionalLight(0xffffff,2.0);sun.position.set(5,9,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:30});sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.02;scene.add(sun);
+const lamp=new THREE.PointLight(0xffd59a,6,6,1.6);lamp.position.set(0.6,2.9,-0.6);scene.add(lamp);
+const grad=new THREE.DataTexture(new Uint8Array([95,165,220,255]),4,1,THREE.RedFormat);grad.minFilter=grad.magFilter=THREE.NearestFilter;grad.needsUpdate=true;
+const toon=(c,x={})=>new THREE.MeshToonMaterial(Object.assign({color:c,gradientMap:grad},x));
+const box=(w,h,d,mat,x,y,z,par=scene)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof mat==='number'?toon(mat):mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;par.add(m);return m;};
+const cyl=(rt,rb,h,mat,x,y,z,par=scene,seg=24)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),typeof mat==='number'?toon(mat):mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;par.add(m);return m;};
+const ctex=(w,h,draw)=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;draw(cv.getContext('2d'),w,h);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;};
+
+// ---- the cut-away room ----
+const RW=6, RD=4, WH=3.4, WT_=0.2;
+const plank=ctex(512,512,(g,w,h)=>{for(let i=0;i<8;i++){const v=(i*53)%30;g.fillStyle=`rgb(${176+v},${128+v*0.6},${84+v*0.3})`;g.fillRect(0,i*64,w,64);
+  g.fillStyle='rgba(60,35,15,.5)';g.fillRect(0,i*64,w,4);g.fillRect(((i*197)%w),i*64,4,64);}});
+plank.wrapS=plank.wrapT=THREE.RepeatWrapping;plank.repeat.set(3,2);
+const cutMat=toon(0x3a2a20);
+box(RW+0.4,0.35,RD+0.4,cutMat,0,-0.175,0);                              // slab (cut face)
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(RW,RD),new THREE.MeshToonMaterial({map:plank,gradientMap:grad}));fl.rotation.x=-Math.PI/2;fl.position.y=0.002;fl.receiveShadow=true;scene.add(fl);
+const backWallTex=ctex(512,256,(g,w,h)=>{g.fillStyle='#f3e6cf';g.fillRect(0,0,w,h);g.fillStyle='rgba(180,140,90,.12)';for(let i=0;i<w;i+=32)g.fillRect(i,0,14,h);});
+box(RW+0.4,WH,WT_,new THREE.MeshToonMaterial({map:backWallTex,gradientMap:grad}),0,WH/2,-RD/2-WT_/2);
+box(WT_,WH,RD+0.4,0xcfe7d3,-RW/2-WT_/2,WH/2,0);
+box(RW+0.4,0.06,WT_+0.02,0xf7f1e6,0,WH+0.03,-RD/2-WT_/2);                // cut caps (section look)
+box(WT_+0.02,0.06,RD+0.4,0xf7f1e6,-RW/2-WT_/2,WH+0.03,0);
+box(RW,0.18,0.04,0x8f5a2c,0,0.09,-RD/2+0.02);                           // skirting
+box(0.04,0.18,RD,0x8f5a2c,-RW/2+0.02,0.09,0);
+
+// ---- colmado corner (left) ----
+const counter=new THREE.Group();scene.add(counter);
+const stripe=ctex(512,256,(g,w,h)=>{g.fillStyle='#34b44a';g.fillRect(0,0,w,h);g.fillStyle='#ffd200';for(let i=-2;i<10;i++){g.beginPath();g.moveTo(i*80,h);g.lineTo(i*80+40,h);g.lineTo(i*80+140,0);g.lineTo(i*80+100,0);g.fill();}
+  g.fillStyle='#121212';g.fillRect(0,0,w,18);g.font='900 70px Nunito';g.fillStyle='#fff';g.textAlign='center';g.fillText('COLMADO',w/2,h/2+26);});
+box(2.1,1.0,0.9,new THREE.MeshToonMaterial({map:stripe,gradientMap:grad}),-1.9,0.5,-0.35);
+box(2.2,0.07,1.0,0xd9c3a0,-1.9,1.035,-0.35);
+// register
+const reg=new THREE.Group();reg.position.set(-1.7,1.07,-0.45);scene.add(reg);
+box(0.62,0.22,0.5,0x2e2e33,0,0.11,0,reg);
+box(0.5,0.05,0.26,0x4a4a52,0,0.24,0.08,reg);
+for(let i=0;i<12;i++){box(0.08,0.03,0.06,0xe9e9e9,-0.15+(i%4)*0.1,0.275,0.0+Math.floor(i/4)*0.08,reg);}
+const scrCv=document.createElement('canvas');scrCv.width=1024;scrCv.height=400;const scrTex=new THREE.CanvasTexture(scrCv);scrTex.colorSpace=THREE.SRGBColorSpace;scrTex.anisotropy=8;
+const scrG=new THREE.Group();scrG.position.set(0,0.48,-0.12);scrG.rotation.x=-0.28;reg.add(scrG);
+box(0.66,0.3,0.05,0x2e2e33,0,0,-0.01,scrG);
+const scr=new THREE.Mesh(new THREE.PlaneGeometry(0.6,0.234),new THREE.MeshBasicMaterial({map:scrTex}));scr.position.z=0.016;scrG.add(scr);
+box(0.06,0.25,0.06,0x2e2e33,0,0.33,-0.12,reg);
+// juice carton with real barcode
+const juiceTex=ctex(256,512,(g,w,h)=>{g.fillStyle='#ff9f1c';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='900 54px Nunito';g.textAlign='center';g.fillText('JUGO',w/2,120);
+  g.fillStyle='#34b44a';g.beginPath();g.arc(w/2,230,60,0,7);g.fill();const img=new Image();});
+const juice=new THREE.Group();juice.position.set(-2.35,1.07,-0.25);scene.add(juice);
+box(0.22,0.38,0.16,new THREE.MeshToonMaterial({map:juiceTex,gradientMap:grad}),0,0.19,0,juice);
+const jtop=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.1,4),toon(0xff9f1c));jtop.rotation.y=Math.PI/4;jtop.scale.set(1,1,0.72);jtop.position.y=0.43;juice.add(jtop);
+// shelves with products on left wall
+for(let s=0;s<3;s++){const y=1.5+s*0.55;box(0.35,0.04,2.6,0x8f5a2c,-RW/2+0.18,y,-0.4);
+  for(let k=0;k<8;k++){const c=[0xff5f5f,0x4da3ff,0xffd200,0x34b44a,0xff9f1c,0xffffff,0xb36bff,0xff5fa8][(k+s*3)%8];
+    const hh=0.22+((k*7+s)%4)*0.05;box(0.2,hh,0.22,c,-RW/2+0.2,y+0.02+hh/2,-1.55+k*0.31);}}
+// sign
+const signTex=ctex(512,160,(g,w,h)=>{g.fillStyle='#121212';g.fillRect(0,0,w,h);g.fillStyle='#ffd200';g.font='900 74px Nunito';g.textAlign='center';g.fillText('Colmado',w/2,100);});
+box(1.4,0.42,0.05,new THREE.MeshBasicMaterial({map:signTex}),-1.9,2.95,-RD/2+0.03);
+
+// ---- creator desk + board (center) ----
+const boardTex=ctex(1024,600,(g,w,h)=>{g.fillStyle='#1f3a2b';g.fillRect(0,0,w,h);g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=6;
+  g.font='900 70px Nunito';g.fillStyle='rgba(255,255,255,.55)';g.fillText('7·1 + 4·3 + …',70,160);g.fillText('110 − 101 = ?',70,300);g.fillStyle='rgba(255,210,0,.6)';g.fillText('×1 ×3 ×1 ×3',70,440);});
+box(2.0,1.45,0.06,0x6b4a2b,0.5,2.0,-RD/2+0.05);
+const brd=new THREE.Mesh(new THREE.PlaneGeometry(1.86,1.3),new THREE.MeshToonMaterial({map:boardTex,gradientMap:grad}));brd.position.set(0.5,2.0,-RD/2+0.085);scene.add(brd);
+box(1.8,0.06,0.8,0xc8894d,0.65,0.78,-1.45);
+for(const [x,z] of [[-0.18,-1.75],[1.48,-1.75],[-0.18,-1.15],[1.48,-1.15]]) box(0.06,0.76,0.06,0x8f5a2c,x,0.38,z);
+// laptop
+const lap=new THREE.Group();lap.position.set(0.4,0.81,-1.4);scene.add(lap);box(0.5,0.02,0.34,0xbfc5cc,0,0.01,0,lap);
+const lapS=box(0.5,0.32,0.02,0x2e2e33,0,0.17,-0.17,lap);lapS.rotation.x=-0.2;
+// mic + ring light
+cyl(0.03,0.03,0.3,0x2e2e33,1.1,0.96,-1.5);const micH=cyl(0.06,0.06,0.14,0x444,1.1,1.16,-1.5);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(0.32,0.04,10,40),new THREE.MeshBasicMaterial({color:0xfff6d8}));ring.position.set(-0.3,1.7,-1.0);ring.rotation.y=0.5;scene.add(ring);
+cyl(0.02,0.02,1.4,0x2e2e33,-0.3,0.7,-1.0);
+// chair
+box(0.5,0.08,0.5,0x34b44a,0.65,0.48,-0.75);box(0.5,0.6,0.08,0x34b44a,0.65,0.8,-0.52);cyl(0.04,0.04,0.42,0x2e2e33,0.65,0.22,-0.75);
+// rug
+const rug=new THREE.Mesh(new THREE.CircleGeometry(1.1,40),toon(0xffd200));rug.rotation.x=-Math.PI/2;rug.position.set(0.8,0.006,-0.3);rug.receiveShadow=true;scene.add(rug);
+// logo poster
+const logoTex=new THREE.TextureLoader().load('logo.png');logoTex.colorSpace=THREE.SRGBColorSpace;
+const poster=new THREE.Mesh(new THREE.CircleGeometry(0.32,40),new THREE.MeshBasicMaterial({map:logoTex}));poster.position.set(-0.75,2.75,-RD/2+0.03);scene.add(poster);
+// plant
+cyl(0.16,0.12,0.3,0xd9774a,-0.65,0.15,-1.6);for(let i=0;i<6;i++){const l=new THREE.Mesh(new THREE.SphereGeometry(0.16,10,8),toon(0x2f9e44));l.position.set(-0.65+Math.cos(i)*0.1,0.42+i*0.07,-1.6+Math.sin(i*2)*0.1);l.scale.set(0.7,1.3,0.7);l.castShadow=true;scene.add(l);}
+
+// ---- map (right back wall) ----
+const DR=[[-71.75,19.71],[-71.65,19.88],[-71.2,19.9],[-70.95,19.85],[-70.7,19.8],[-70.3,19.67],[-70.0,19.68],[-69.9,19.63],[-69.75,19.3],[-69.6,19.2],[-69.2,19.35],[-69.13,19.22],[-69.5,19.08],[-69.62,19.05],[-69.3,19.0],[-68.9,18.95],[-68.7,18.75],[-68.35,18.6],[-68.45,18.35],[-68.7,18.2],[-69.0,18.4],[-69.6,18.45],[-69.9,18.45],[-70.2,18.25],[-70.5,18.2],[-70.7,18.3],[-71.1,18.2],[-71.1,17.95],[-71.4,17.6],[-71.75,18.03],[-71.7,18.3],[-71.95,18.6],[-71.75,18.9],[-71.65,19.2]];
+const HT=[[-71.75,19.71],[-72.2,19.9],[-72.8,19.95],[-73.4,19.85],[-73.4,19.6],[-72.8,19.5],[-72.7,19.1],[-72.4,18.7],[-72.8,18.5],[-73.4,18.55],[-74.4,18.65],[-74.45,18.35],[-73.8,18.05],[-73.0,18.2],[-72.4,18.15],[-71.75,18.03],[-71.7,18.3],[-71.95,18.6],[-71.75,18.9],[-71.65,19.2]];
+const mapTex=ctex(1024,800,(g,w,h)=>{g.fillStyle='#bfe3f5';g.fillRect(0,0,w,h);
+  const P=([lo,la])=>[(lo+74.8)/(74.8-67.9)*w,(20.4-la)/(20.4-17.2)*h];
+  const poly=(pts,fill,stroke)=>{g.beginPath();pts.forEach((p,i)=>{const [x,y]=P(p);i?g.lineTo(x,y):g.moveTo(x,y);});g.closePath();g.fillStyle=fill;g.fill();g.lineWidth=8;g.strokeStyle=stroke;g.lineJoin='round';g.stroke();};
+  poly(HT,'#d8d2c4','#8a8577');poly(DR,'#34b44a','#121212');
+  g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=3;for(let i=0;i<w;i+=80){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();}
+  const [sx,sy]=P([-69.93,18.48]);g.fillStyle='#ffd200';g.beginPath();g.arc(sx,sy,18,0,7);g.fill();g.lineWidth=6;g.strokeStyle='#121212';g.stroke();
+  g.font='900 64px Nunito';g.fillStyle='#121212';g.fillText('RD',P([-70.6,19.25])[0],P([-70.6,19.25])[1]);});
+box(1.5,1.2,0.05,0x6b4a2b,2.35,2.35,-RD/2+0.05);
+const map=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.1),new THREE.MeshBasicMaterial({map:mapTex}));map.position.set(2.35,2.35,-RD/2+0.08);scene.add(map);
+const pinM=toon(0xff3b30);for(const [x,y] of [[1.72,2.84],[2.98,2.84],[1.72,1.86],[2.98,1.86]]){const p=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8),pinM);p.position.set(x,y,-RD/2+0.1);scene.add(p);}
+
+// ---- fridge (right) ----
+const fridge=new THREE.Group();fridge.position.set(2.35,0,0.35);scene.add(fridge);
+box(0.9,1.75,0.75,0xe9eef2,0,0.875,0,fridge);
+const doorPivot=new THREE.Group();doorPivot.position.set(0.45,0,0.38);fridge.add(doorPivot);
+const door=box(0.9,1.72,0.06,0xf5f8fa,-0.45,0.875,0.0,doorPivot);
+box(0.04,0.5,0.05,0xbfc5cc,-0.82,1.1,0.05,doorPivot);
+const fin=box(0.82,1.6,0.02,0xffffff,0,0.86,0.36,fridge);fin.material=toon(0xdfeff7);
+for(const y of [0.55,1.0,1.4]) box(0.8,0.02,0.6,0xcfe6f2,0,y,0.05,fridge);
+const milk=new THREE.Group();fridge.add(milk);milk.position.set(-0.15,1.02,0.15);
+const milkTex=ctex(256,512,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#4da3ff';g.fillRect(0,200,w,140);g.fillStyle='#fff';g.font='900 56px Nunito';g.textAlign='center';g.fillText('LECHE',w/2,290);});
+box(0.16,0.3,0.16,new THREE.MeshToonMaterial({map:milkTex,gradientMap:grad}),0,0.15,0,milk);
+const mtop=new THREE.Mesh(new THREE.ConeGeometry(0.115,0.09,4),toon(0xffffff));mtop.rotation.y=Math.PI/4;mtop.position.y=0.345;milk.add(mtop);
+box(0.18,0.2,0.18,0xff9f1c,0.2,0.65,0.1,fridge);box(0.14,0.25,0.14,0x34b44a,0.22,1.13,0.1,fridge);cyl(0.06,0.06,0.22,0xffd200,0.05,1.52,0.1,fridge);
+
+// ---- characters ----
+function person({skin,shirt,pants,hair,scale=1,bun=false,cap=null,apron=null}){
+  const g=new THREE.Group();g.scale.setScalar(scale);scene.add(g);
+  const legL=box(0.14,0.8,0.16,pants,-0.1,0.4,0,g),legR=box(0.14,0.8,0.16,pants,0.1,0.4,0,g);
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.22,0.4,6,14),toon(shirt));torso.position.y=1.08;torso.scale.set(1,1,0.75);torso.castShadow=true;g.add(torso);
+  if(apron){const ap=box(0.36,0.5,0.04,apron,0,1.0,0.17,g);}
+  const head=new THREE.Group();head.position.y=1.6;g.add(head);
+  const hd=new THREE.Mesh(new THREE.SphereGeometry(0.2,24,18),toon(skin));hd.castShadow=true;head.add(hd);
+  const hr=new THREE.Mesh(new THREE.SphereGeometry(0.21,24,18,0,Math.PI*2,0,Math.PI*0.55),toon(hair));hr.rotation.x=-0.25;head.add(hr);
+  if(bun){const b=new THREE.Mesh(new THREE.SphereGeometry(0.1,14,10),toon(hair));b.position.set(0,0.17,-0.12);head.add(b);}
+  if(cap){const c=new THREE.Mesh(new THREE.SphereGeometry(0.215,24,14,0,Math.PI*2,0,Math.PI*0.5),toon(cap));c.position.y=0.02;head.add(c);
+    const v=box(0.3,0.03,0.18,cap,0,0.06,0.2,head);}
+  const eyes=[];for(const x of [-0.07,0.07]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.028,10,8),toon(0x121212));e.position.set(x,0.02,0.18);head.add(e);eyes.push(e);}
+  const mouth=new THREE.Mesh(new THREE.TorusGeometry(0.05,0.012,6,16,Math.PI),toon(0x7a2a1a));mouth.position.set(0,-0.07,0.185);mouth.rotation.z=Math.PI;head.add(mouth);
+  const arm=(side)=>{const sh=new THREE.Group();sh.position.set(side*0.28,1.3,0);g.add(sh);
+    const up=new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.3,4,10),toon(shirt));up.position.y=-0.19;up.castShadow=true;sh.add(up);
+    const el=new THREE.Group();el.position.y=-0.38;sh.add(el);
+    const fo=new THREE.Mesh(new THREE.CapsuleGeometry(0.055,0.26,4,10),toon(skin));fo.position.y=-0.15;fo.castShadow=true;el.add(fo);
+    const hand=new THREE.Group();hand.position.y=-0.32;el.add(hand);const hs=new THREE.Mesh(new THREE.SphereGeometry(0.07,12,10),toon(skin));hand.add(hs);
+    return {sh,el,hand};};
+  return {g,head,mouth,eyes,L:arm(1),R:arm(-1),legL,legR};}
+const cashier=person({skin:0xa86b45,shirt:0xffffff,pants:0x2e3a59,hair:0x1e1410,bun:true,apron:0x34b44a});
+cashier.g.position.set(-1.75,0,-1.15);
+const kid=person({skin:0x9a5f3c,shirt:0x4da3ff,pants:0x2e2e33,hair:0x15100c,scale:0.72,cap:0xffd200});
+kid.g.position.set(1.6,0,1.15);kid.g.rotation.y=0.9;
+
+/* ================= register screen ================= */
+const TYPED='7460123856789'; // cashier's (wrong) entry: 8th digit 8 instead of 4
+function drawScreen(o){const g=scrCv.getContext('2d'),w=1024,h=400;
+  const red=(o>1.3&&o<6.6)||(o>36.45&&o<38.4)?1:0;
+  const scene4=o>28.5&&o<30.3;
+  g.fillStyle=red?'#d42a20':'#0f3b2a';g.fillRect(0,0,w,h);
+  let n;if(scene4){n=7+(o>29.75?1:0);} else n=Math.floor(13*seg(o,0.0,1.25));
+  if(o>6.6&&!scene4) n=13;
+  g.font='900 112px Nunito';g.textBaseline='middle';
+  const x0=40,dx=72;
+  for(let i=0;i<n;i++){const ch=TYPED[i];const last=i===12;
+    if(last){g.fillStyle=red?'#ffd200':'#ffd200';g.fillRect(x0+12*dx+6,90,dx,150);g.fillStyle='#121212';}
+    else g.fillStyle=(scene4&&i===7)?'#ff8a80':'#eaffea';
+    g.fillText(ch,x0+i*dx+(last?10:0),165);}
+  if(!red&&n<13&&Math.floor(o*4)%2===0){g.fillStyle='#eaffea';g.fillRect(x0+n*dx+4,110,10,110);}
+  g.font='900 60px Nunito';g.fillStyle=red?'#fff':'#9fe6b8';
+  g.fillText(red?'✖  ERROR':'RD$ 0.00',40,320);
+  scrTex.needsUpdate=true;}
+
+/* ================= camera ================= */
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const SCREEN_LAST=V(-1.52,1.57,-0.5);
+const keys=[ // times are narration (original) seconds
+ [0.0, V(-0.75,2.0,1.5),  V(-1.75,1.35,-0.6)],
+ [1.3, V(-0.85,1.95,1.25),V(-1.7,1.4,-0.55)],
+ [2.4, V(-1.35,1.62,0.25),V(-1.55,1.56,-0.52)],
+ [6.4, V(-1.33,1.63,0.22),V(-1.55,1.56,-0.52)],
+ [7.6, V(3.6,5.0,10.0),   V(0.1,1.3,0)],
+ [16.2,V(3.4,5.1,10.4),   V(0.1,1.3,0)],
+ [17.2,V(0.65,2.0,3.2),   V(0.65,2.0,-2)],
+ [28.4,V(0.65,2.0,3.2),   V(0.65,2.0,-2)],
+ [28.75,V(-0.95,1.9,1.1), V(-1.65,1.45,-0.6)],
+ [30.0,V(-0.95,1.9,1.1),  V(-1.65,1.45,-0.6)],
+ [30.35,V(0.65,2.0,3.2),  V(0.65,2.0,-2)],
+ [36.3,V(0.65,2.0,3.2),   V(0.65,2.0,-2)],
+ [36.6,V(-0.7,1.9,1.5),   V(-1.75,1.3,-0.7)],
+ [38.2,V(-0.65,1.92,1.6), V(-1.75,1.3,-0.7)],
+ [38.6,V(3.5,5.0,10.1),   V(0.1,1.3,0)],
+ [40.4,V(3.3,5.0,10.3),   V(0.1,1.3,0)],
+ [40.9,V(0.65,2.0,3.2),   V(0.65,2.0,-2)],
+ [51.0,V(0.65,2.0,3.2),   V(0.65,2.0,-2)],
+ [52.3,V(2.35,2.45,2.2),  V(2.35,2.4,-2)],
+ [56.6,V(2.35,2.45,2.05), V(2.35,2.4,-2)],
+ [57.4,V(0.0,1.6,3.9),   V(1.85,1.0,0.35)],
+ [62.0,V(0.1,1.65,4.1),   V(1.85,1.05,0.35)],
+ [65.6,V(3.4,5.0,10.2),   V(0.1,1.3,0)],
+ [70,  V(3.4,5.0,10.2),   V(0.1,1.3,0)],
+];
+function camAt(o){let i=0;while(i<keys.length-2&&o>keys[i+1][0])i++;const [a,p0,q0]=keys[i],[b,p1,q1]=keys[i+1];
+  const u=ioc(seg(o,a,b));const p=p0.clone().lerp(p1,u),q=q0.clone().lerp(q1,u);p.x+=0.02*Math.sin(o*0.8);p.y+=0.015*Math.sin(o*1.1);return [p,q];}
+
+/* ================= overlays helpers ================= */
+const setEl=(el,o,tr)=>{el.style.opacity=o;if(tr!==undefined)el.style.transform=tr;};
+const unfold=p=>`rotateX(${(1-p)*90}deg)`;
+const tmpV=new THREE.Vector3();const proj=v=>{tmpV.copy(v).project(camera);return [(tmpV.x+1)/2*W,(1-tmpV.y)/2*H];};
+function chisPose(el,{look=0,hand=0,lid=0,glow=1}){const s=el.querySelector('svg');
+  s.querySelectorAll('.pl,.pr').forEach(p=>p.setAttribute('transform',`translate(${look*14},${-Math.abs(look)*2})`));
+  s.querySelector('.hand').setAttribute('opacity',hand);s.querySelector('.mouth').setAttribute('opacity',1-hand);
+  s.querySelectorAll('.lid').forEach(l=>l.setAttribute('transform',`translate(0,${lid*22})`));s.querySelector('.glow').setAttribute('opacity',glow);}
+// number line
+const NL={a:96,b:124,x0:40,x1:940,y:150};const nx=v=>NL.x0+(v-NL.a)/(NL.b-NL.a)*(NL.x1-NL.x0);
+function nlineSVG(cur,from,to,jp,label,col,op){let s=`<g font-family="Nunito" font-weight="900" opacity="${op}">`;
+  s+=`<line x1="${NL.x0-10}" y1="${NL.y}" x2="${NL.x1+10}" y2="${NL.y}" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`;
+  for(let v=NL.a;v<=NL.b;v++){const big=v%10===0;s+=`<line x1="${nx(v)}" y1="${NL.y-(big?24:12)}" x2="${nx(v)}" y2="${NL.y+(big?24:12)}" stroke="#fff" stroke-width="${big?6:3}"/>`;
+    if(big) s+=`<text x="${nx(v)}" y="${NL.y+78}" text-anchor="middle" font-size="50" fill="#ffd200">${v}</text>`;}
+  if(jp>0){const xa=nx(from),xb=nx(lerp(from,to,jp));const mid=(nx(from)+nx(to))/2;const hgt=110;
+    // arc drawn progressively
+    let d='';const N=40;for(let i=0;i<=N*jp;i++){const u=i/N;const x=lerp(nx(from),nx(to),u);const y=NL.y-4*hgt*u*(1-u);d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);}
+    s+=`<path d="${d}" stroke="${col}" stroke-width="8" fill="none" stroke-dasharray="16 12" stroke-linecap="round"/>`;
+    s+=`<rect x="${nx(from)}" y="${NL.y-10}" width="${nx(to)-nx(from)}" height="20" fill="${col}" opacity="${0.35*jp}"/>`;
+    if(label&&jp>0.95) s+=`<g transform="translate(${mid},${NL.y-hgt-50})"><circle r="46" fill="${col}" stroke="#121212" stroke-width="6"/><text y="20" text-anchor="middle" font-size="62" fill="#121212">${label}</text></g>`;}
+  s+=`<g transform="translate(${nx(cur)},${NL.y})"><circle r="22" fill="#fff" stroke="#121212" stroke-width="6"/></g>`;
+  s+=`<text x="${nx(cur)}" y="${NL.y-40}" text-anchor="middle" font-size="40" fill="#fff">${Math.round(cur)}</text>`;
+  return s+'</g>';}
+
+/* ================= master ================= */
+const END=65.8; window.DURATION=END/SP;
+function renderAt(t){const o=t*SP;
+  /* ---- cashier anim ---- */
+  const typing=(o<1.25)||(o>28.7&&o<29.85);
+  const tap=typing?Math.abs(Math.sin(o*22)):0;
+  cashier.R.sh.rotation.x=-1.05+0.12*tap;cashier.R.el.rotation.x=-0.6-0.25*tap;
+  cashier.L.sh.rotation.x=-0.9;cashier.L.el.rotation.x=-0.7;cashier.R.sh.rotation.z=-0.25;cashier.L.sh.rotation.z=0.2;
+  const caught=Math.max(pulse(o,1.4,6.4,0.3,0.4),pulse(o,36.5,38.4,0.15,0.3));
+  cashier.L.sh.rotation.x=lerp(-0.9,-2.6,caught);cashier.R.sh.rotation.x=lerp(cashier.R.sh.rotation.x,-2.6,caught);
+  cashier.L.el.rotation.x=lerp(-0.7,-0.3,caught);cashier.R.el.rotation.x=lerp(cashier.R.el.rotation.x,-0.3,caught);
+  cashier.head.rotation.x=lerp(0.35,-0.05,caught);cashier.head.rotation.y=0.15*Math.sin(o*1.3)*(1-caught);
+  cashier.mouth.scale.set(1,lerp(1,-1.4,caught),1);
+  cashier.g.position.y=0.03*caught*Math.abs(Math.sin(o*18));
+  /* ---- kid anim ---- */
+  const walk=seg(o,56.9,57.6);kid.g.position.set(lerp(0.9,1.4,walk),0,lerp(1.5,1.05,walk));kid.g.rotation.y=lerp(0.9,0.75,walk);
+  const doorP=oback(seg(o,57.5,58.1),1.2)*(1-ioc(seg(o,59.4,60.0)));doorPivot.rotation.y=doorP*1.9;
+  const reach=pulse(o,57.9,59.2,0.4,0.5);const grab=seg(o,58.6,58.8);
+  kid.R.sh.rotation.x=lerp(-0.1,-1.4,Math.max(reach,grab*0.85));kid.R.el.rotation.x=lerp(-0.2,-0.4,reach);kid.R.sh.rotation.z=lerp(0,0.5,reach);
+  kid.L.sh.rotation.x=-0.1;kid.L.el.rotation.x=-0.2;kid.head.rotation.y=-0.3*Math.sin(o*0.9);
+  if(o>58.7){ // milk in kid's hand
+    if(milk.parent!==kid.R.hand){kid.R.hand.add(milk);} milk.position.set(0,-0.12,0.06);milk.rotation.set(0,0,0);milk.scale.setScalar(1/0.72);}
+  else{if(milk.parent!==fridge){fridge.add(milk);} milk.position.set(-0.15,1.02,0.15);milk.rotation.set(0,0,0);milk.scale.setScalar(1);}
+  kid.mouth.scale.set(1,1+0.6*pulse(o,59.2,64.8,0.3,0.3),1);
+  /* ---- screen ---- */
+  drawScreen(o);
+  /* ---- camera & render ---- */
+  const [cp,cq]=camAt(o);camera.position.copy(cp);camera.lookAt(cq);scene.updateMatrixWorld(true);renderer.render(scene,camera);
+  const boardOn=Math.max(pulse(o,17.0,38.45,0.6,0.35),pulse(o,40.7,51.2,0.5,0.4))*(1-Math.max(pulse(o,28.55,30.35,0.2,0.25),pulse(o,36.45,38.7,0.15,0.1)));
+  $('c').style.filter=`brightness(${(1-0.35*boardOn).toFixed(3)})`;
+  /* ---- pip flash ---- */
+  setEl($('pip'),Math.max(pulse(o,1.3,2.0,0.03,0.6),pulse(o,36.45,37.3,0.03,0.7)));
+
+  /* ---- scene 1: headline + chismoso pop ---- */
+  {const p=oback(seg(o,0.05,0.5),1.4),q=seg(o,6.3,6.7);setEl($('h1'),o>0.05?1-q:0,unfold(p)+` translateY(${-q*40}px)`);}
+  {const el=$('chis');const ap=oback(seg(o,3.1,3.6),1.6);const out=ioc(seg(o,12.0,12.5));
+   const [sx,sy]=proj(SCREEN_LAST);const x0=sx-200,y0=sy-260;const X=lerp(x0,340,ioc(seg(o,3.1,3.6))),Y=lerp(y0,700,ioc(seg(o,3.1,3.6)));
+   const sc=lerp(0.15,1,ap)*(1-out*0.9);const wob=Math.sin(o*5)*3;
+   el.style.left=X+'px';el.style.top=Y+'px';
+   const cover=pulse(o,6.85,12.2,0.25,0.2);
+   setEl(el,o>3.1?(1-out):0,`scale(${sc}) rotate(${wob}deg)`);
+   chisPose(el,{look:o<6.6?Math.sin(o*2.4)*0.9:-0.8,hand:cover,lid:o<6.6?0.2:0.35,glow:0.6+0.4*Math.sin(o*6)});}
+  // notebook + milk (scene 2)
+  {const p=oback(seg(o,7.9,8.35),1.4),out=seg(o,12.1,12.5);setEl($('note'),o>7.9?1-out:0,unfold(p)+` rotate(-4deg)`);
+   const m=oback(seg(o,11.1,11.5),1.8);setEl($('milk'),o>11.1?1-out:0,`scale(${m}) rotate(6deg)`);}
+  // 746 lock: appear, go to corner (top-right), return and open in scene 6
+  {const el=$('lock');let o_=0,tr='';
+   if(o<51){const p=oback(seg(o,14.85,15.3),1.6);const c=ioc(seg(o,16.0,16.7));
+     o_=o>14.85?1:0;const x=lerp(400,880,c),y=lerp(700,40,c),s=lerp(1,0.5,c);tr=`translate(${x-400}px,${y-700}px) scale(${s*p})`;}
+   else{const c=ioc(seg(o,51.1,51.7));const out=seg(o,52.4,52.8);const x=lerp(880,400,c),y=lerp(40,780,c),s=lerp(0.5,1.1,c);o_=1-out;tr=`translate(${x-400}px,${y-700}px) scale(${s+out*0.4})`;}
+   setEl(el,o_,tr);
+   const op=oback(seg(o,51.75,52.1),2);el.querySelector('.shackle').setAttribute('transform',o>51?`translate(${50*op},${-40*op}) rotate(${-12*op} 200 160)`:'');}
+
+  /* ---- board (scenes 3-5) ---- */
+  {const bOn=Math.max(pulse(o,17.0,38.45,0.5,0.3),pulse(o,40.7,51.15,0.5,0.35));
+   const cut=Math.max(pulse(o,28.55,30.35,0.2,0.25),pulse(o,36.45,38.7,0.15,0.1));const bOn2=bOn*(1-cut);
+   const p=o<39?oback(seg(o,17.0,17.6),1.2):oback(seg(o,40.7,41.3),1.2);
+   setEl($('board'),bOn2>0.001?Math.min(1,bOn2*2):0,`rotateX(${-(1-p)*90}deg)`);
+   const s3=o<39;
+   // digits and chismoso cell
+   cells.dig.forEach((d,i)=>{const a=seg(o,17.25+i*0.05,17.45+i*0.05);d.style.opacity=s3?a:0;d.style.transform=`translateY(${(1-oback(a))*-40}px)`;
+     const wrong=(i===7)&&o>30.7&&o<38.5;d.textContent=wrong?'8':D[i];d.style.color=wrong?'#ff6b60':'#fff';
+     const hl=wrong?1+0.25*pulse(o,30.7,31.4,0.05,0.4):1;if(wrong) d.style.transform=`scale(${hl})`;});
+   chisCell.style.opacity=s3?seg(o,17.9,18.2):0;
+   const chisCellSvg=chisCell.firstChild;chisCellSvg.querySelectorAll('.pl,.pr').forEach(pp=>pp.setAttribute('transform',`translate(${(o<26?-1:o<34?-0.6:1)*14},0)`));
+   chisCell.style.transform=`scale(${1+0.3*pulse(o,27.4,28.3,0.1,0.4)+0.35*pulse(o,34.6,36.4,0.2,0.4)}) rotate(${10*Math.sin(o*30)*pulse(o,36.4,37.4,0.02,0.3)}deg)`;
+   // weights: first four synced to "1, 3, 1, 3", rest quickly
+   const wT=[18.45,19.3,19.85,20.35,20.6,20.7,20.8,20.9,21.0,21.1,21.2,21.3];
+   cells.w.forEach((w,i)=>{const a=seg(o,wT[i],wT[i]+0.2);w.style.opacity=s3?Math.min(1,a*3):0;w.style.transform=`translateY(${(1-oback(a,2))*-90}px)`;});
+   // products + counter
+   const pT=i=>21.1+i*0.13;
+   let sum=0;cells.p.forEach((p_,i)=>{const a=seg(o,pT(i),pT(i)+0.15);let v=PR[i];if(i===7&&o>31.5)v=24;
+     p_.textContent=v;p_.style.color=(i===7&&o>31.5)?'#ff6b60':'#ffd200';p_.style.opacity=s3?a:0;p_.style.transform=`scale(${0.5+0.5*oback(a)})`;
+     if(o>pT(i)+0.15) sum+=PR[i];});
+   let shown=sum;if(o>31.5){shown=101+Math.round(12*ioc(seg(o,31.55,32.3)));}
+   $('counter').textContent=shown;$('counter').style.opacity=s3?seg(o,20.9,21.1):0;
+   $('counter').style.transform=`scale(${1+0.15*pulse(o,22.65,23.3,0.05,0.4)+0.15*pulse(o,32.2,32.8,0.05,0.4)})`;
+   $('counter').style.borderColor=o>31.5&&o<38.5?'#ff6b60':'#3d6b4f';
+   // number line
+   let nl='';
+   if(o>23.9&&o<28.6){const op=seg(o,23.9,24.3);const jp=ioc(seg(o,25.1,26.0));nl=nlineSVG(lerp(101,110,jp),101,110,jp,'9','#ffd200',op*(1-seg(o,28.3,28.6)));}
+   else if(o>31.6&&o<38.5){const op=seg(o,31.7,32.1);const cur=101+12*ioc(seg(o,31.55,32.3));const jp=ioc(seg(o,33.15,33.9));nl=nlineSVG(o<33.15?cur:lerp(113,120,jp),113,120,jp,'7','#ff6b60',op);}
+   $('nline').innerHTML=nl;
+   // flying 9 into chismoso + check
+   // formulas (one at a time)
+   setEl($('fA'),s3?pulse(o,22.75,25.0,0.3,0.25):0,unfold(oback(seg(o,22.75,23.15),1.3)));
+   setEl($('fB'),s3?pulse(o,26.2,28.45,0.25,0.25):0,unfold(oback(seg(o,26.2,26.6),1.3)));
+   setEl($('fC'),s3?pulse(o,33.4,38.4,0.3,0.25):0,unfold(oback(seg(o,33.4,33.8),1.3)));
+   // scene 5 grid
+   const s5=!s3;
+   gridEl.style.opacity=s5?1:0;
+   G.d.forEach((d,i)=>{const a=seg(o,41.0+i*0.04,41.25+i*0.04);d.style.opacity=s5?a:0;});
+   G.arrow.style.opacity=s5?seg(o,41.6,41.9)*(1-seg(o,44.9,45.2)):0;
+   G.m.forEach((m,i)=>{const a=seg(o,41.75+i*0.17,41.95+i*0.17);m.style.opacity=s5?a:0;m.style.transform=`translateY(${(1-oback(a))*-60}px)`;
+     const e=m.querySelector('.end');const hl=seg(o,43.3+i*0.06,43.45+i*0.06);e.style.color=hl>0?'#ffd200':'#fff';e.style.textShadow=hl>0?'0 0 18px rgba(255,210,0,.8)':'none';});
+   G.e.forEach((e,i)=>{const a=seg(o,43.7+i*0.07,43.95+i*0.07);e.style.opacity=s5?a:0;e.style.transform=`translateY(${(1-oback(a))*-120}px) scale(${1+0.12*pulse(o,48.1,49.4,0.1,0.4)})`;});
+   G.ok.style.opacity=s5?seg(o,44.6,44.9):0;G.ok.style.transform=`scale(${oback(seg(o,44.6,45.0),2)})`;
+   setEl($('fD'),s5?pulse(o,45.1,51.0,0.3,0.25):0,unfold(oback(seg(o,45.1,45.5),1.3)));
+  }
+  // flying 9 (outside board clipping) — reuse chis2 as the gap "9" flying to the chismoso cell
+  {const el=$('chis2');
+   if(o>26.2&&o<28.6){const f=ioc(seg(o,27.2,27.85));const x=lerp(340,40+880-65,f),y=lerp(1000,300+30-80,f);el.style.left=x+'px';el.style.top=y+'px';
+     setEl(el,(1-seg(o,27.85,28.1)),`scale(${lerp(0.9,0.45,f)})`);chisPose(el,{look:-1,hand:0,lid:0.3,glow:1});}
+   else if(o>63.0){const p=oback(seg(o,63.05,63.5),1.8);el.style.left='770px';el.style.top='880px';setEl(el,1,`scale(${p}) rotate(${-8+4*Math.sin(o*4)}deg)`);chisPose(el,{look:Math.sin(o*3),hand:0,lid:0.45,glow:0.7});}
+   else setEl(el,0);}
+  // check on chismoso after the 9 lands
+  // stamp
+  {const p=seg(o,38.4,38.6),out=seg(o,40.3,40.6);const sc=lerp(2.4,1,ioc(p));const sh=Math.sin(o*90)*8*pulse(o,38.58,38.85,0.02,0.2);
+   setEl($('stamp'),(o>38.4?1:0)*(1-out)*Math.min(1,p*3),`translate(${sh}px,${-out*60}px) rotate(-6deg) scale(${sc})`);}
+  // map codes
+  mapCodes.forEach((el,i)=>{const t0=53.1+i*0.35;const p=oback(seg(o,t0,t0+0.4),1.7),out=seg(o,56.5,56.9);setEl(el,(o>t0?1:0)*(1-out),`scale(${p})`);});
+  // challenge
+  {const p=oback(seg(o,59.5,59.95),1.5),out=seg(o,65.2,65.6);setEl($('calc'),o>59.5?1-out:0,unfold(p));
+   $('calc').querySelector('.ct').textContent=o<60.3?'0':o<60.6?'7':o<60.9?'19':'…';
+   const q=oback(seg(o,60.8,61.2),1.6);setEl($('bub'),o>60.8?1-out:0,`scale(${q})`);
+   $('bub').querySelector('.q').setAttribute('transform',`translate(0,${-8*Math.abs(Math.sin(o*4))})`);}
+}
+window.renderAt=renderAt;
+window.frame=t=>new Promise(r=>{renderAt(t);requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)));});
+document.fonts.ready.then(()=>{setTimeout(()=>{renderAt(0);window.READY=true;},300);});
+</script>
+</body>
+</html>
