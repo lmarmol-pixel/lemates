@@ -1,0 +1,4 @@
+# Archivos de trabajo del motor motion-3d
+.trabajo/
+*.log
+*-fotograma-*.jpg
