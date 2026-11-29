@@ -1,288 +1,252 @@
-// «¿Qué es el gradiente?» · estilo Cubo giratorio (videos/estilos/cubo-giratorio.md)
-// Cubo 3×3 que flota en plató gris claro; cada cara es un panel de la explicación.
-// Cada ~2,2 s un golpe: el cubo gira a la cara siguiente y una capa da una vuelta rápida.
+// «¿Qué es el gradiente?» · estilo Plató claro (videos/estilos/plato-claro.md)
+// Una montaña de bloques biselados z = f(x, y) flota en plató gris perla y gira sin parar.
+// Cada ~2,3 s un golpe: la montaña da un giro seco y una tarjeta se voltea con el mensaje siguiente.
+// Aparecen la bolita, la flecha del gradiente, las flechas en todos los puntos y su tamaño;
+// la bolita sube a la cima saltando de bloque en bloque siguiendo las flechas.
 export const ajustes = {
   duracion: 13.5, formato: '9:16', fps: 25,
   post: {
     tonemap: 'neutro', exposicion: 0.95,
-    bloom: { fuerza: 0.08, umbral: 2.5 },
-    ao: { fuerza: 0.9, radio: 0.3 },
-    dof: { apertura: 0.3 },
+    bloom: { fuerza: 0.06, umbral: 2.5 },
+    ao: { fuerza: 1, radio: 0.3 },
+    dof: { apertura: 0.28 },
     grano: 0.02, vineta: 0.16, aberracion: 0.3,
     grado: { contraste: 1.03, saturacion: 1.0, temperatura: 0.02, sombras: '#3a4250', luces: '#fff4e8', mezcla: 0.06 },
   },
 };
 
-// Paleta cerrada: fondo gris perla + 5 colores sólidos + acento ámbar
+// Paleta cerrada: gris perla + colores planos + acento ámbar
 const PERLA = '#cfccc8', PERLA_OSC = '#a9a6a2';
-const TINTA = '#2f3e55', MELOCOTON = '#e9a48d', BOSQUE = '#2f5a4c', FRAMBUESA = '#b84a4f', PIZARRA = '#5d6782', CREMA = '#eeeae4';
-const ACENTO = '#ffc65c', BLANCO = '#fbf8f3', OSCURO = '#1d222b';
+const TINTA = '#2f3e55', PIZARRA = '#5d6782', BOSQUE = '#2f5a4c', MELOCOTON = '#e9a48d', FRAMBUESA = '#b84a4f', CREMA = '#eeeae4';
+const ACENTO = '#ffc65c', BLANCO = '#fbf8f3';
+
+// Golpes: momento en que termina cada uno (el mensaje k queda de frente)
+const LLEGA = [0, 2.3, 4.6, 6.9, 9.2, 11.5];
+const GOLPE = 0.55;
 
 export async function crear(THREE, ctx) {
-  // Tipografía matemática (KaTeX), desde la carpeta de la escena
   for (const [fam, archivo] of [['KMath', 'KaTeX_Math-Italic.woff2'], ['KMain', 'KaTeX_Main-Regular.woff2']]) {
     try { const f = new FontFace(fam, `url(/escena/${archivo})`); await f.load(); document.fonts.add(f); } catch (e) { console.warn('fuente', fam, e); }
   }
 
-  ctx.fondo({ tipo: 'radial', centro: '#dcd9d5', medio: PERLA, borde: PERLA_OSC, y: 0.45, radio: 0.9 });
-  ctx.luces.estudio({ intensidad: 1.25, direccion: [-3, 7, 6], ambiente: 0.3, relleno: 0.3, contra: 0.6 });
+  ctx.fondo({ tipo: 'radial', centro: '#dcd9d5', medio: PERLA, borde: PERLA_OSC, y: 0.5, radio: 0.9 });
+  ctx.luces.estudio({ intensidad: 1.25, direccion: [-3, 8, 5], ambiente: 0.32, relleno: 0.32, contra: 0.6 });
   ctx.entornoEstudio({ paneles: [
-    { pos: [-5, 4, 6], tam: [5, 4], color: '#ffffff', fuerza: 0.9 },
-    { pos: [6, 2, 3], tam: [1, 8], color: '#ffffff', fuerza: 0.8 },
+    { pos: [-5, 5, 6], tam: [5, 4], color: '#ffffff', fuerza: 0.9 },
+    { pos: [6, 2, 3], tam: [1, 8], color: '#ffffff', fuerza: 0.7 },
   ] });
-  
-  // ---------- Dibujo de los paneles (una imagen por cara, se reparte en 9 teselas) ----------
-  const S = 1024;
-  const centrar = (g, piezas, x, y) => {             // piezas: [texto, fuente, color?]
+
+  const plastico = (c, extra = {}) => ctx.mat.plastico(c, { roughness: 0.36, clearcoat: 0.35, clearcoatRoughness: 0.3, ...extra });
+
+  // ---------- La montaña: rejilla de bloques con altura f(x, y) ----------
+  const N = 4, PASO = 0.42, LADO = 0.39;                  // 9×9 bloques
+  const f = (x, z) => Math.exp(-(x * x + z * z) / 1.5);
+  const ALTO = 2.1, BASE = 0.12;
+  const grad = (x, z) => { const v = f(x, z) * ALTO; return [-(2 * x / 1.5) * v, -(2 * z / 1.5) * v]; }; // ∇ de la altura
+  const BANDAS = [TINTA, PIZARRA, BOSQUE, MELOCOTON, FRAMBUESA];
+  const montana = new THREE.Group();
+  const bloques = [];
+  for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
+    const x = i * PASO, z = j * PASO;
+    const h = BASE + ALTO * f(x, z);
+    const banda = Math.min(BANDAS.length - 1, Math.floor(f(x, z) * BANDAS.length * 0.999));
+    const m = ctx.caja(LADO, h, LADO, plastico(BANDAS[banda]), 0.05);
+    m.geometry.translate(0, h / 2, 0);                    // crece desde el suelo
+    m.position.set(x, 0, z);
+    montana.add(m);
+    bloques.push({ m, i, j, x, z, h, d: Math.hypot(i, j) });
+  }
+  const placa = ctx.caja(PASO * 9 + 0.18, 0.16, PASO * 9 + 0.18, plastico(CREMA), 0.06);
+  placa.position.y = -0.09;
+  montana.add(placa);
+  const altura = (i, j) => BASE + ALTO * f(i * PASO, j * PASO);
+
+  // ---------- Flechas del gradiente ----------
+  const flechaMat = plastico(ACENTO, { roughness: 0.3 });
+  const hacerFlecha = () => {
+    const g = new THREE.Group();
+    const cuerpo = ctx.cilindro(0.055, 0.055, 1, flechaMat); cuerpo.rotation.z = -Math.PI / 2;
+    const punta = ctx.cono(0.14, 0.3, flechaMat); punta.rotation.z = -Math.PI / 2;
+    const ejeC = new THREE.Group(); ejeC.add(cuerpo);
+    g.add(ejeC, punta);
+    g.userData = { ejeC, punta };
+    return g;
+  };
+  // estira el cuerpo a una longitud L (la punta siempre del mismo tamaño)
+  const largo = (fl, L) => { const { ejeC, punta } = fl.userData; ejeC.scale.set(L, 1, 1); ejeC.position.x = L / 2; punta.position.x = L + 0.15; };
+  // coloca una flecha sobre la ladera en (x, z), apuntando cuesta arriba e inclinada como el terreno
+  const hs = (x, z) => BASE + ALTO * f(x, z);
+  const apuntar = (fl, x, z, L) => {
+    largo(fl, L);
+    const [gx, gz] = grad(x, z); const n = Math.hypot(gx, gz) || 1;
+    const dx = gx / n, dz = gz / n, lejos = L + 0.55;
+    const pitch = Math.atan2(Math.max(0, hs(x + dx * lejos, z + dz * lejos) - hs(x, z)), lejos);
+    fl.position.set(x, hs(x, z) + 0.2, z);
+    fl.rotation.order = 'YZX';
+    fl.rotation.set(0, Math.atan2(-gz, gx), pitch);
+  };
+  const flechas = [];
+  let gmax = 0;
+  for (const b of bloques) gmax = Math.max(gmax, Math.hypot(...grad(b.x, b.z)));
+  for (const b of bloques) {
+    const par = b.i % 2 === 0 && b.j % 2 === 0 && b.d >= 2, anillo = (Math.abs(b.i) === 3 && Math.abs(b.j) === 1) || (Math.abs(b.i) === 1 && Math.abs(b.j) === 3);
+    if (!par && !anillo) continue;
+    const [gx, gz] = grad(b.x, b.z);
+    const n = Math.hypot(gx, gz);
+    if (n < 0.02) continue;
+    const fl = hacerFlecha();
+    fl.scale.setScalar(0.0001);
+    montana.add(fl);
+    flechas.push({ fl, b, n: n / gmax, orden: b.d });
+  }
+  flechas.sort((a, b) => b.orden - a.orden);
+
+  // ---------- La bolita y su flecha ----------
+  const bola = ctx.esfera(0.19, ctx.mat.plastico(BLANCO, { roughness: 0.25, clearcoat: 0.6 }));
+  montana.add(bola);
+  const CAMINO = [[-3, 0], [-2, 0], [-1, 0], [0, 0]];        // sube siguiendo el gradiente
+  const SALTOS = [8.0, 10.2, 12.3];
+  const flechaBola = hacerFlecha();
+  montana.add(flechaBola);
+
+  ctx.escena.add(montana);
+  ctx.sombraContacto([0, -1.55, 0], { radio: 2.4, opacidad: 0.14 });
+
+  // ---------- La tarjeta que se voltea (texto impreso en ella) ----------
+  const W = 2048, H = 1024;
+  const centrar = (g, piezas, x, y) => {
     let w = 0; for (const p of piezas) { g.font = p[1]; w += g.measureText(p[0]).width; }
-    let cx = x - w / 2;
-    for (const p of piezas) { g.font = p[1]; if (p[2]) g.fillStyle = p[2]; g.fillText(p[0], cx, y); cx += g.measureText(p[0]).width; }
+    let cx = x - w / 2; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    for (const p of piezas) { g.font = p[1]; g.fillStyle = p[2]; g.fillText(p[0], cx, y); cx += g.measureText(p[0]).width; }
   };
-  const flecha = (g, x1, y1, x2, y2, color, grosor = 10, punta = 30) => {
-    const a = Math.atan2(y2 - y1, x2 - x1);
-    g.strokeStyle = color; g.fillStyle = color; g.lineWidth = grosor; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 - Math.cos(a) * punta * 0.7, y2 - Math.sin(a) * punta * 0.7); g.stroke();
-    g.beginPath(); g.moveTo(x2, y2);
-    g.lineTo(x2 - Math.cos(a - 0.45) * punta, y2 - Math.sin(a - 0.45) * punta);
-    g.lineTo(x2 - Math.cos(a + 0.45) * punta, y2 - Math.sin(a + 0.45) * punta);
-    g.closePath(); g.fill();
-  };
-  const etiqueta = (g, txt, y, color, tam = 46) => {
-    g.font = `700 ${tam}px Inter`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
-    if ('letterSpacing' in g) g.letterSpacing = '6px';
-    g.fillText(txt, S / 2, y);
+  const versal = (g, txt, y, color, tam) => {
+    g.font = `700 ${tam}px Inter`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    if ('letterSpacing' in g) g.letterSpacing = `${Math.round(tam * 0.12)}px`;
+    g.fillText(txt, W / 2, y);
     if ('letterSpacing' in g) g.letterSpacing = '0px';
   };
-  const fondoPanel = (g, c, trama) => {
-    g.fillStyle = c; g.fillRect(0, 0, S, S);
-    if (trama) { g.globalAlpha = 0.09; g.strokeStyle = trama; g.lineWidth = 3;
-      for (let r = 80; r < 900; r += 60) { g.beginPath(); g.ellipse(S * 0.78, S * 0.2, r * 1.2, r, 0.4, 0, Math.PI * 2); g.stroke(); }
-      g.globalAlpha = 1; }
+  const marca = (g, c) => { g.font = '400 54px "Archivo Black"'; g.fillStyle = c; g.globalAlpha = 0.45; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillText('LeMates', W - 90, H - 80); g.globalAlpha = 1; };
+  const fondo = (g, c, lineas) => {
+    g.fillStyle = c; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 0.08; g.strokeStyle = lineas; g.lineWidth = 4;
+    for (let r = 120; r < 1600; r += 80) { g.beginPath(); g.ellipse(W * 0.86, H * 0.12, r * 1.3, r, 0.3, 0, Math.PI * 2); g.stroke(); }
+    g.globalAlpha = 1;
   };
-  // ∇f grande
-  const nablaF = (g, x, y, tam, color) => { g.textBaseline = 'alphabetic'; g.textAlign = 'left'; centrar(g, [['∇', `${tam}px KMain`, color], ['f', `${tam}px KMath`, color]], x, y); };
-
-  // 1 · Portada
-  const p1 = ctx.textura2d(S, S, (g) => {
-    fondoPanel(g, TINTA, BLANCO);
-    etiqueta(g, '¿QUÉ ES EL', 170, '#cfd8e8', 58);
-    nablaF(g, S / 2, 640, 360, BLANCO);
-    g.font = '400 112px "Archivo Black"'; g.fillStyle = ACENTO; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('GRADIENTE?', S / 2, 860);
-  });
-
-  // 2 · La montaña z = f(x, y)
-  const p2 = ctx.textura2d(S, S, (g) => {
-    fondoPanel(g, MELOCOTON);
-    etiqueta(g, 'UNA MONTAÑA', 130, TINTA, 54);
-    const f = (x, y) => 1.7 * Math.exp(-(x * x + y * y) / 1.3);
-    const P = (x, y) => [S / 2 + (x - y) * 0.866 * 150, 640 + (x + y) * 0.5 * 150 - f(x, y) * 190];
-    g.lineWidth = 3.2; g.strokeStyle = 'rgba(47,62,85,0.85)';
-    for (let k = -2; k <= 2.001; k += 0.25) {
-      g.beginPath(); for (let s = -2; s <= 2.001; s += 0.05) { const q = P(k, s); s === -2 ? g.moveTo(...q) : g.lineTo(...q); } g.stroke();
-      g.beginPath(); for (let s = -2; s <= 2.001; s += 0.05) { const q = P(s, k); s === -2 ? g.moveTo(...q) : g.lineTo(...q); } g.stroke();
-    }
-    // bolita en la ladera y su flecha cuesta arriba (dirección del gradiente: hacia la cima)
-    const [bx, by] = [1.15, 0.55];
-    const a = P(bx, by), b = P(bx * 0.45, by * 0.45);
-    flecha(g, a[0], a[1], b[0], b[1], FRAMBUESA, 12, 40);
-    g.fillStyle = BLANCO; g.beginPath(); g.arc(a[0], a[1], 20, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = TINTA; g.lineWidth = 5; g.stroke();
-    g.textBaseline = 'alphabetic';
-    centrar(g, [['z', '96px KMath', TINTA], [' = ', '96px KMain', TINTA], ['f', '96px KMath', TINTA], ['(', '96px KMain', TINTA], ['x', '96px KMath', TINTA], [', ', '96px KMain', TINTA], ['y', '96px KMath', TINTA], [')', '96px KMain', TINTA]], S / 2, 925);
-  });
-
-  // 3 · La fórmula: un vector de pendientes
-  const p3 = ctx.textura2d(S, S, (g) => {
-    fondoPanel(g, BOSQUE, BLANCO);
-    etiqueta(g, 'ES UN VECTOR', 140, '#cfe3da', 54);
-    const y0 = 560, T = 112;
-    g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = BLANCO;
-    // ∇f = ( ∂f/∂x , ∂f/∂y )
-    const piezas = [];
-    const ancho = (t, fnt) => { g.font = fnt; return g.measureText(t).width; };
-    const fr = (num, den) => ({ frac: true, num, den, w: Math.max(ancho(num.map(p => p[0]).join(''), `${T}px KMath`), ancho(den.map(p => p[0]).join(''), `${T}px KMath`)) + 30 });
-    const items = [
-      { t: '∇', f: `${T * 1.25}px KMain` }, { t: 'f', f: `${T * 1.25}px KMath` }, { t: '=', f: `${T * 1.25}px KMain`, pad: 40 },
-      { t: '(', f: `${T * 2.3}px KMain`, big: true },
-      fr([['∂', 'KMain'], ['f', 'KMath']], [['∂', 'KMain'], ['x', 'KMath']]),
-      { t: ', ', f: `${T * 1.25}px KMain` },
-      fr([['∂', 'KMain'], ['f', 'KMath']], [['∂', 'KMain'], ['y', 'KMath']]),
-      { t: ')', f: `${T * 2.3}px KMain`, big: true },
-    ];
-    let w = 0; for (const it of items) w += it.frac ? it.w : ancho(it.t, it.f) + 2 * (it.pad || 0);
-    let x = S / 2 - w / 2;
-    const fila = (ps, cx, y) => { let ww = 0; for (const p of ps) ww += ancho(p[0], `${T}px ${p[1]}`); let xx = cx - ww / 2; for (const p of ps) { g.font = `${T}px ${p[1]}`; g.fillText(p[0], xx, y); xx += g.measureText(p[0]).width; } };
-    for (const it of items) {
-      if (it.frac) {
-        const cx = x + it.w / 2;
-        fila(it.num, cx, y0 - 40);
-        g.fillRect(x + 8, y0 - 10, it.w - 16, 7);
-        fila(it.den, cx, y0 + 95);
-        x += it.w;
-      } else {
-        x += it.pad || 0; g.font = it.f; g.fillText(it.t, x, it.big ? y0 + 60 : y0 + 20); x += g.measureText(it.t).width + (it.pad || 0);
+  const math = (tam, partes, color) => partes.map(([t, fam]) => [t, `${tam}px ${fam}`, color]);
+  const MENSAJES = [
+    (g) => { fondo(g, TINTA, BLANCO); versal(g, '¿QUÉ ES EL', 250, '#cfd8e8', 84);
+      centrar(g, math(300, [['∇', 'KMain'], ['f', 'KMath']], BLANCO), W / 2, 600);
+      g.font = '400 150px "Archivo Black"'; g.fillStyle = ACENTO; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('GRADIENTE?', W / 2, 860); },
+    (g) => { fondo(g, MELOCOTON, TINTA); versal(g, 'UNA MONTAÑA DE NÚMEROS', 270, TINTA, 76);
+      centrar(g, math(220, [['z', 'KMath'], [' = ', 'KMain'], ['f', 'KMath'], ['(', 'KMain'], ['x', 'KMath'], [', ', 'KMain'], ['y', 'KMath'], [')', 'KMain']], TINTA), W / 2, 620);
+      versal(g, 'CADA PUNTO TIENE SU ALTURA', 820, '#7a3f35', 54); marca(g, TINTA); },
+    (g) => { fondo(g, BOSQUE, BLANCO);
+      centrar(g, math(300, [['∇', 'KMain'], ['f', 'KMath']], ACENTO), W / 2, 520);
+      versal(g, 'ES UNA FLECHA QUE', 720, BLANCO, 80); versal(g, 'APUNTA CUESTA ARRIBA', 840, BLANCO, 80); },
+    (g) => { fondo(g, FRAMBUESA, BLANCO); versal(g, 'EN CADA PUNTO', 360, '#f6d3d2', 84);
+      versal(g, 'SEÑALA HACIA DONDE', 560, BLANCO, 104); versal(g, 'MÁS SUBE', 700, ACENTO, 104); marca(g, BLANCO); },
+    (g) => { fondo(g, PIZARRA, BLANCO);
+      centrar(g, math(260, [['|', 'KMain'], ['∇', 'KMain'], ['f', 'KMath'], ['|', 'KMain']], BLANCO), W / 2, 500);
+      versal(g, 'QUÉ TAN EMPINADO', 690, ACENTO, 96);
+      versal(g, 'MÁS EMPINADO · FLECHA MÁS LARGA', 840, '#d5daea', 54); },
+    (g) => { fondo(g, CREMA, TINTA); versal(g, 'EL GRADIENTE', 230, FRAMBUESA, 76);
+      // ∇f = ( ∂f/∂x , ∂f/∂y )
+      const T = 150, y0 = 610; g.fillStyle = TINTA; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+      const an = (t, fam, tam = T) => { g.font = `${tam}px ${fam}`; return g.measureText(t).width; };
+      const anF = (ps) => ps.reduce((s, p) => s + an(p[0], p[1]), 0);
+      const fr = (num, den) => ({ fr: true, num, den, w: Math.max(anF(num), anF(den)) + 40 });
+      const it = [{ t: '∇', f: 'KMain', k: 1.3 }, { t: 'f', f: 'KMath', k: 1.3 }, { t: '=', f: 'KMain', k: 1.3, pad: 50 }, { t: '(', f: 'KMain', k: 2.4 },
+        fr([['∂', 'KMain'], ['f', 'KMath']], [['∂', 'KMain'], ['x', 'KMath']]), { t: ',', f: 'KMain', k: 1.3, pad: 30 },
+        fr([['∂', 'KMain'], ['f', 'KMath']], [['∂', 'KMain'], ['y', 'KMath']]), { t: ')', f: 'KMain', k: 2.4 }];
+      let w = 0; for (const e of it) w += e.fr ? e.w : an(e.t, e.f, T * e.k) + 2 * (e.pad || 0);
+      let x = W / 2 - w / 2;
+      g.fillStyle = TINTA;
+      const fila = (ps, cx, y) => { let xx = cx - anF(ps) / 2; for (const p of ps) { g.font = `${T}px ${p[1]}`; g.fillText(p[0], xx, y); xx += g.measureText(p[0]).width; } };
+      for (const e of it) {
+        if (e.fr) { fila(e.num, x + e.w / 2, y0 - 50); g.fillRect(x + 10, y0 - 12, e.w - 20, 9); fila(e.den, x + e.w / 2, y0 + 130); x += e.w; }
+        else { x += e.pad || 0; g.font = `${T * e.k}px ${e.f}`; g.fillText(e.t, x, e.k > 2 ? y0 + 80 : y0 + 30); x += g.measureText(e.t).width + (e.pad || 0); }
       }
-    }
-    g.font = '600 50px Inter'; g.fillStyle = '#cfe3da'; g.textAlign = 'center';
-    g.fillText('pendiente en x', S * 0.42, 800); g.fillText('pendiente en y', S * 0.71, 885);
-    g.strokeStyle = '#cfe3da'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(S * 0.42, 750); g.lineTo(S * 0.42, 680); g.stroke();
-    g.beginPath(); g.moveTo(S * 0.71, 830); g.lineTo(S * 0.71, 680); g.stroke();
-  });
-
-  // 4 · Curvas de nivel: el gradiente apunta a donde más sube
-  const p4 = ctx.textura2d(S, S, (g) => {
-    fondoPanel(g, FRAMBUESA);
-    etiqueta(g, 'VISTO DESDE ARRIBA', 110, '#f6d3d2', 46);
-    const cx = S / 2, cy = 520;
-    g.strokeStyle = 'rgba(251,248,243,0.9)'; g.lineWidth = 4;
-    for (let r = 1; r <= 5; r++) { g.beginPath(); g.ellipse(cx, cy, 62 * r * 1.25, 62 * r, -0.25, 0, Math.PI * 2); g.stroke(); }
-    g.fillStyle = BLANCO; g.font = '700 34px Inter'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('▲ cima', cx, cy);
-    for (let i = 0; i < 8; i++) {
-      const a = i / 8 * Math.PI * 2 + 0.3;
-      const ex = (r) => [cx + Math.cos(a) * r * 1.25 * Math.cos(-0.25) - Math.sin(a) * r * Math.sin(-0.25), cy + Math.cos(a) * r * 1.25 * Math.sin(-0.25) + Math.sin(a) * r * Math.cos(-0.25)];
-      const p = ex(62 * 4.6), q = ex(62 * 2.9);
-      flecha(g, p[0], p[1], q[0], q[1], ACENTO, 9, 30);
-    }
-    etiqueta(g, 'APUNTA HACIA', 880, BLANCO, 50);
-    etiqueta(g, 'DONDE MÁS SUBE', 950, ACENTO, 50);
-  });
-
-  // 5 · Su tamaño: qué tan empinado
-  const p5 = ctx.textura2d(S, S, (g) => {
-    fondoPanel(g, PIZARRA);
-    g.textBaseline = 'alphabetic';
-    centrar(g, [['|', '110px KMain', BLANCO], ['∇', '110px KMain', BLANCO], ['f', '110px KMath', BLANCO], ['|', '110px KMain', BLANCO]], S / 2, 210);
-    etiqueta(g, 'QUÉ TAN EMPINADO', 290, ACENTO, 48);
-    // curvas juntas a la izquierda (empinado), separadas a la derecha (suave)
-    g.strokeStyle = 'rgba(251,248,243,0.8)'; g.lineWidth = 4;
-    const xs = [150, 205, 255, 300, 345, 390, 520, 680, 870];
-    for (const x of xs) { g.beginPath(); g.moveTo(x, 390); g.bezierCurveTo(x + 30, 520, x - 30, 650, x, 780); g.stroke(); }
-    flecha(g, 400, 585, 120, 585, ACENTO, 13, 40);
-    flecha(g, 860, 585, 760, 585, ACENTO, 9, 28);
-    g.font = '600 40px Inter'; g.fillStyle = BLANCO; g.textAlign = 'center';
-    g.fillText('empinado', 260, 860); g.fillText('suave', 810, 860);
-    g.font = '500 34px Inter'; g.fillStyle = '#d5daea';
-    g.fillText('flecha larga', 260, 910); g.fillText('flecha corta', 810, 910);
-  });
-
-  // 6 · Cierre
-  const p6 = ctx.textura2d(S, S, (g) => {
-    fondoPanel(g, CREMA, TINTA);
-    nablaF(g, S / 2, 450, 300, TINTA);
-    etiqueta(g, 'LA FLECHA QUE', 600, TINTA, 54);
-    etiqueta(g, 'SIEMPRE SUBE', 680, FRAMBUESA, 54);
-    g.font = '400 70px "Archivo Black"'; g.fillStyle = TINTA; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('LeMates', S / 2, 880);
-  });
-
-  // ---------- El cubo ----------
-  // Orden de materiales de una caja: +x, -x, +y, -y, +z, -z. Ejes u/v de cada cara (como BoxGeometry).
-  const CARAS = [
-    { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0], tex: p2 },
-    { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], tex: p4 },
-    { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1], tex: p3 },
-    { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], tex: p5 },
-    { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], tex: p1 },
-    { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0], tex: p6 },
+      versal(g, 'LA FLECHA QUE SIEMPRE SUBE', 900, TINTA, 58); },
   ];
-  const interior = ctx.mat.plastico(OSCURO, { roughness: 0.5 });
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const cubo = new THREE.Group();
-  const piezas = [];
-  const PASO = 1.0, LADO = 0.955;
-  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
-    if (!a && !b && !c) continue;
-    const pos = [a, b, c];
-    const mats = CARAS.map((F) => {
-      if (dot(pos, F.n) !== 1) return interior;
-      const t = F.tex.clone();
-      t.repeat.set(1 / 3, 1 / 3);
-      t.offset.set((dot(F.u, pos) + 1) / 3, (dot(F.v, pos) + 1) / 3);
-      t.needsUpdate = true;
-      return ctx.mat.plastico('#ffffff', { map: t, roughness: 0.36, clearcoat: 0.35, clearcoatRoughness: 0.3 });
-    });
-    const m = ctx.caja(LADO, LADO, LADO, mats, 0.07);
-    m.position.set(a * PASO, b * PASO, c * PASO);
-    cubo.add(m);
-    piezas.push({ m, pos: new THREE.Vector3(a * PASO, b * PASO, c * PASO), idx: pos });
-  }
-  ctx.escena.add(cubo);
-  ctx.sombraContacto([0, -3.4, 0], { radio: 2.2, opacidad: 0.14 });
+  const texturas = MENSAJES.map((dib) => ctx.textura2d(W, H, (g) => dib(g)));
+  const canto = plastico(CREMA);
+  const caraA = plastico('#ffffff', { map: texturas[0] }), caraB = plastico('#ffffff', { map: texturas[1] });
+  const tarjeta = ctx.caja(3.6, 1.8, 0.16, [canto, canto, canto, canto, caraA, caraB], 0.06);
+  ctx.escena.add(tarjeta);
 
-  // Orientación que deja una cara de frente en tres cuartos (derecha o izquierda), derecha y legible
-  const V3 = (p) => new THREE.Vector3(...p);
-  const pose = (F, lado) => {
-    const D = new THREE.Vector3(0.34 * lado, 0.3, 1).normalize();
-    const up = new THREE.Vector3(0, 1, 0);
-    const Vt = up.clone().sub(D.clone().multiplyScalar(up.dot(D))).normalize();
-    const Ut = new THREE.Vector3().crossVectors(Vt, D);
-    const A = new THREE.Matrix4().makeBasis(Ut, Vt, D);
-    const B = new THREE.Matrix4().makeBasis(V3(F.u), V3(F.v), V3(F.n));
-    A.multiply(B.transpose());
-    return new THREE.Quaternion().setFromRotationMatrix(A);
-  };
-  // Secuencia de caras: portada → montaña → fórmula → curvas → tamaño → cierre
-  const ORDEN = [4, 0, 2, 1, 3, 5];
-  const LLEGA = [0, 2.2, 4.6, 7.0, 9.4, 11.6];        // momento en que cada cara queda de frente
-  const GIRO = 0.62;                                  // duración del golpe
-  const poses = ORDEN.map((i, k) => pose(CARAS[i], k % 2 ? -1 : 1));
-  // Capa que da la vuelta en cada golpe: [eje, valor]
-  const CAPAS = [null, ['y', 1], ['x', -1], ['y', -1], ['x', 1], ['y', 0]];
-
-  const qTmp = new THREE.Quaternion(), qDeriva = new THREE.Quaternion(), qCapa = new THREE.Quaternion();
-  const EJES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
-
+  // ---------- Cámara: fija, un poco desde arriba, con deriva mínima ----------
   const cam = ctx.camaraPorClaves([
-    { t: 0, pos: [0, 0.8, 11.6], mira: [0, 0.1, 0], fov: 27, apertura: 0.3 },
-    { t: 11.4, pos: [0.2, 0.9, 11.0], mira: [0, 0.1, 0], fov: 27, apertura: 0.3 },
-    { t: 13.5, pos: [0, 0.95, 10.2], mira: [0, 0.15, 0], fov: 27, apertura: 0.3, ease: 'suave' },
+    { t: 0, pos: [0, 4.2, 11.8], mira: [0, 1.75, 0], fov: 26, apertura: 0.28, foco: [0, 0.6, 0] },
+    { t: 11.3, pos: [0.2, 4.0, 11.2], mira: [0, 1.75, 0], fov: 26, apertura: 0.28, foco: [0, 0.6, 0] },
+    { t: 13.5, pos: [0, 3.8, 10.4], mira: [0, 1.8, 0], fov: 26, apertura: 0.28, foco: [0, 0.6, 0], ease: 'suave' },
   ], { deriva: 0.02 });
 
   return {
     momentos: [
-      { t: 0.9, nombre: 'portada' }, { t: 3.2, nombre: 'montaña' }, { t: 5.6, nombre: 'fórmula' },
-      { t: 8.0, nombre: 'curvas de nivel' }, { t: 10.3, nombre: 'tamaño' }, { t: 13.0, nombre: 'cierre' },
+      { t: 1.4, nombre: 'portada' }, { t: 3.6, nombre: 'montaña' }, { t: 5.9, nombre: 'la flecha' },
+      { t: 8.4, nombre: 'en cada punto' }, { t: 10.6, nombre: 'tamaño' }, { t: 13.1, nombre: 'cierre' },
     ],
     pintar(t) {
       cam(t);
-      // ¿en qué tramo estamos?
-      let k = 0; while (k < LLEGA.length - 1 && t >= LLEGA[k + 1] - GIRO) k++;
-      const inicioGiro = LLEGA[k] - GIRO;
-      let q;
-      if (k > 0 && t < LLEGA[k]) {
-        const p = ctx.ease.suaveFuerte(ctx.entre(t, inicioGiro, LLEGA[k]));
-        q = qTmp.copy(poses[k - 1]).slerp(poses[k], p);
-      } else q = qTmp.copy(poses[k]);
-      // deriva continua: nunca está quieto
-      const dz = Math.sin(t * 1.3) * 0.05, dy = Math.sin(t * 0.9 + 1) * 0.09 + (t - LLEGA[k]) * 0.03;
-      qDeriva.setFromEuler(new THREE.Euler(dz * 0.6, dy, dz));
-      cubo.quaternion.copy(qDeriva).multiply(q);
-      // entrada: cae girando desde arriba en el primer medio segundo
-      const ent = ctx.muelle(t, 0, { frecuencia: 1.6, amortigua: 5 });
-      cubo.position.set(0, 0.35 + (1 - ent) * 4, 0);
-      cubo.rotateY((1 - ent) * 1.6);
-      // golpe: pequeño latido de escala y vuelta rápida de una capa
-      const pg = k > 0 ? ctx.entre(t, inicioGiro, LLEGA[k] + 0.05) : 1;
-      cubo.scale.setScalar(1 - Math.sin(pg * Math.PI) * 0.06);
-      const capa = CAPAS[k];
-      const ang = capa ? ctx.ease.suaveFuerte(ctx.entre(t, inicioGiro - 0.05, LLEGA[k] + 0.12)) * Math.PI * 2 : 0;
-      if (capa) qCapa.setFromAxisAngle(EJES[capa[0]], ang);
-      for (const P of piezas) {
-        const en = capa && ang > 0 && ang < Math.PI * 2 && P.idx['xyz'.indexOf(capa[0])] === capa[1];
-        if (en) { P.m.position.copy(P.pos).applyQuaternion(qCapa); P.m.quaternion.copy(qCapa); }
-        else { P.m.position.copy(P.pos); P.m.quaternion.identity(); }
+      const golpe = (n) => ctx.ease.suaveFuerte(ctx.entre(t, LLEGA[n] - GOLPE, LLEGA[n]));
+      let giros = 0; for (let n = 1; n < LLEGA.length; n++) giros += golpe(n);
+      const rebote = (n) => { const p = ctx.entre(t, LLEGA[n], LLEGA[n] + 0.5); return Math.sin(p * Math.PI * 2) * (1 - p) * 0.08; };
+      let reb = 0; for (let n = 1; n < LLEGA.length; n++) reb += rebote(n);
+
+      // Montaña: giro lento continuo + giro seco de 60° en cada golpe
+      montana.position.set(0, -1.35, 0);
+      montana.rotation.set(0, -0.5 + t * 0.07 + giros * (Math.PI / 3) + reb, 0);
+
+      // Bloques: brotan del centro hacia fuera al empezar (escalonado, con rebote)
+      for (const b of bloques) {
+        const p = ctx.muelle(t, 0.05 + b.d * 0.07, { frecuencia: 2.4, amortigua: 6 });
+        b.m.scale.set(1, Math.max(0.02, p), 1);
       }
+      placa.scale.setScalar(Math.max(0.01, ctx.muelle(t, 0, { frecuencia: 2, amortigua: 6 })));
+
+      // Bolita: cae al bloque de salida en el tramo 2 y salta hacia la cima
+      let s = 0; while (s < SALTOS.length && t >= SALTOS[s]) s++;
+      let bx, bz, by;
+      if (s > 0 && t < SALTOS[s - 1] + 0.45) {
+        const a = CAMINO[s - 1], c = CAMINO[s], p = ctx.ease.suave(ctx.entre(t, SALTOS[s - 1], SALTOS[s - 1] + 0.45));
+        bx = ctx.mezcla(a[0], c[0], p) * PASO; bz = ctx.mezcla(a[1], c[1], p) * PASO;
+        by = ctx.mezcla(altura(...a), altura(...c), p) + Math.sin(p * Math.PI) * 0.55 + 0.19;
+      } else {
+        const c = CAMINO[s];
+        bx = c[0] * PASO; bz = c[1] * PASO; by = altura(...c) + 0.19;
+        if (s === 0) by += ctx.caida(t, LLEGA[2] - 0.3, { altura: 3, rebote: 0.35 }).y;
+      }
+      bola.position.set(bx, by, bz);
+      bola.scale.setScalar(t < LLEGA[2] - 0.3 ? 0.0001 : 1);
+
+      // Flecha de la bolita (tramo 2): aparece con rebote y apunta cuesta arriba
+      const pf = ctx.muelle(t, LLEGA[2] + 0.2, { frecuencia: 2.2, amortigua: 6 }) * (1 - ctx.entre(t, LLEGA[3] - 0.4, LLEGA[3] - 0.1));
+      const cb = CAMINO[0];
+      apuntar(flechaBola, cb[0] * PASO, cb[1] * PASO, 0.75);
+      flechaBola.position.y += 0.25;
+      flechaBola.scale.setScalar(Math.max(0.0001, pf * 1.4));
+
+      // Flechas en todos los puntos (tramo 3), luego su longitud según lo empinado (tramo 4)
+      const pl = ctx.ease.suaveFuerte(ctx.entre(t, LLEGA[4] - 0.2, LLEGA[4] + 0.6));
+      flechas.forEach((F, n) => {
+        const ap = ctx.muelle(t, LLEGA[3] + 0.1 + n * 0.035, { frecuencia: 2.4, amortigua: 6 });
+        F.fl.scale.setScalar(Math.max(0.0001, ap));
+        apuntar(F.fl, F.b.x, F.b.z, ctx.mezcla(0.4, 0.08 + 0.8 * F.n, pl));
+      });
+
+      // Tarjeta: flota arriba; se voltea (giro en Y de 180°) en cada golpe
+      let sG = 0; for (let n = 1; n < LLEGA.length; n++) if (t >= LLEGA[n] - GOLPE) sG = n;
+      const msg = (par) => texturas[Math.max(0, sG % 2 === par ? sG : sG - 1)];
+      caraA.map = msg(0); caraB.map = msg(1);
+      const entTar = ctx.muelle(t, 0.25, { frecuencia: 1.8, amortigua: 5 });
+      tarjeta.position.set(0, 3.55 + (1 - entTar) * 3 + Math.sin(t * 1.1) * 0.04, 0.6);
+      tarjeta.rotation.set(-0.12 + Math.sin(t * 0.8) * 0.02, giros * Math.PI + Math.sin(t * 0.9) * 0.05 + reb * 1.5, Math.sin(t * 0.7) * 0.015);
     },
     // Marca de agua LeMa (fija, arriba a la izquierda, sin animar)
     dibujar2d(g) {
       const k = ctx.alto / 1920;
-      g.save();
-      g.globalAlpha = 0.55;
-      g.font = `400 ${Math.round(46 * k)}px "Archivo Black"`;
-      g.textBaseline = 'top'; g.textAlign = 'left';
-      g.fillStyle = TINTA;
+      g.save(); g.globalAlpha = 0.55;
+      g.font = `400 ${Math.round(46 * k)}px "Archivo Black"`; g.textBaseline = 'top'; g.textAlign = 'left'; g.fillStyle = TINTA;
       g.fillText('LeMa', Math.round(60 * k), Math.round(80 * k));
       g.restore();
     },
