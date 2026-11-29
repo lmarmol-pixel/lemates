@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Rascacielos logarítmicos</title>
+<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css">
+<style>
+@font-face{font-family:Nunito;font-weight:900;src:url(node_modules/@fontsource/nunito/files/nunito-latin-900-normal.woff2)}
+:root{--green:#34b44a;--yellow:#ffd200;--blue:#4da3ff;--pink:#ff5fa8}
+html,body{margin:0;background:#121212;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Nunito,sans-serif;color:#fff;
+  background:linear-gradient(180deg,#05060c 0%,#0b1430 55%,#1a1530 80%,#121212 100%)}
+canvas{position:absolute;inset:0}
+.layer{position:absolute;inset:0;pointer-events:none}
+.persp{perspective:1600px}
+.abs{position:absolute;opacity:0}
+.vig{background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 60%,rgba(0,0,0,.5) 100%)}
+#wm{position:absolute;left:40px;top:40px;width:150px;height:150px;opacity:.9;z-index:100}
+#wm img{width:100%;height:100%;border-radius:50%}
+.headline{left:70px;right:70px;top:250px;text-align:center;font-weight:900;font-size:78px;line-height:1.1;transform-origin:50% 100%;text-shadow:0 8px 0 rgba(0,0,0,.45)}
+.hl-y{color:var(--yellow)}
+.sign{margin-left:-150px;width:300px;white-space:nowrap;text-align:center;transform-origin:50% 100%}
+.sign .n{display:inline-block;font-weight:900;font-size:64px;line-height:1;padding:12px 22px;border-radius:20px;background:rgba(18,18,18,.85);border:5px solid var(--yellow);color:var(--yellow);
+  text-shadow:0 0 14px rgba(255,210,0,.7);box-shadow:0 0 24px rgba(255,210,0,.35)}
+.sign .s{display:block;font-weight:900;font-size:34px;color:#fff;margin-bottom:8px;text-shadow:0 4px 0 rgba(0,0,0,.6)}
+.sign.g .n{border-color:#34b44a;color:#7ee08a;text-shadow:0 0 14px rgba(52,180,74,.8);box-shadow:0 0 24px rgba(52,180,74,.35)}
+.formula{left:40px;right:40px;text-align:center;transform-origin:50% 100%}
+.plate{display:inline-block;background:#fffaf0;color:#121212;border-radius:30px;padding:28px 36px;box-shadow:0 14px 0 rgba(0,0,0,.4);font-size:60px}
+.plate .katex{font-size:1em}
+.tag{margin-left:-60px;margin-top:-28px;width:120px;height:56px;border-radius:16px;background:var(--yellow);color:#121212;font-weight:900;font-size:36px;line-height:56px;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.45)}
+.chip{margin-left:-36px;margin-top:-36px;width:72px;height:72px;border-radius:50%;background:#34b44a;color:#fff;font-weight:900;font-size:44px;line-height:72px;text-align:center;border:5px solid #121212}
+.icon{margin-left:-80px;margin-top:-80px;width:160px;height:160px;transform-origin:50% 100%}
+.elev{margin-left:-150px;width:300px;text-align:center;font-weight:900;font-size:62px;color:#121212;background:var(--yellow);border-radius:22px;padding:10px 0;box-shadow:0 8px 0 rgba(0,0,0,.45)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1080" height="1920"></canvas>
+  <div class="layer vig"></div>
+  <div class="layer" id="labels"></div>
+  <div class="layer persp" id="ui">
+    <div class="abs headline" id="h1">Un terremoto <span class="hl-y">8</span> no es «un poquito» más que un <span class="hl-y">6</span>.</div>
+    <div class="abs" id="ruler" style="left:90px;top:520px;width:150px;height:1100px"></div>
+    <div class="abs" id="lemon" style="left:800px;top:900px;width:200px;height:200px;transform-origin:0 0"></div>
+    <div class="abs formula" id="fLog" style="top:1450px"><div class="plate" id="fLogIn"></div></div>
+    <div class="abs formula" id="fDb" style="top:1480px"><div class="plate" id="fDbIn"></div></div>
+    <div class="abs formula" id="fEq" style="top:1480px"><div class="plate" id="fEqIn"></div></div>
+    <div class="abs formula" id="fEn" style="top:1480px"><div class="plate" id="fEnIn"></div></div>
+    <div class="abs formula" id="fPh" style="top:1560px"><div class="plate" id="fPhIn"></div></div>
+    <div class="abs" id="bub" style="left:520px;top:1450px;width:470px;height:300px;transform-origin:0 100%"></div>
+  </div>
+  <div id="wm"><img src="logo.png"></div>
+</div>
+<script src="node_modules/katex/dist/katex.min.js"></script>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const W=1080,H=1920,SP=1.2;
+const clamp01=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,t)=>a+(b-a)*t,seg=(t,a,b)=>clamp01((t-a)/(b-a));
+const sm=x=>{x=clamp01(x);return x*x*(3-2*x)},ioc=x=>{x=clamp01(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const oback=(x,s=1.8)=>{x=clamp01(x);const c=s+1;return 1+c*Math.pow(x-1,3)+s*Math.pow(x-1,2)};
+const pulse=(t,a,b,fi=.25,fo=.25)=>Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));
+const $=id=>document.getElementById(id);const K=s=>katex.renderToString(s,{throwOnError:false});
+const unfold=p=>`rotateX(${(1-p)*90}deg)`;const setEl=(el,o,tr)=>{el.style.opacity=o;if(tr!==undefined)el.style.transform=tr;};
+
+/* ---------- formulas ---------- */
+$('fLogIn').innerHTML=K('\\log_{10} 1000 = 3')+'<br><span style="font-size:.8em">'+K('10\\cdot10\\cdot10=1000')+'</span>';
+$('fDbIn').innerHTML=K('80-60=20\\ \\text{dB}')+'<br>'+K('\\Rightarrow\\ 10^{2}=100');
+$('fEqIn').innerHTML=K('10^{\\,8-6}=10^{2}=100');
+$('fEnIn').innerHTML='<span style="font-size:.85em">'+K('\\text{energía: } \\left(10^{1.5}\\right)^{2}=10^{3}=1000')+'</span>';
+$('fPhIn').innerHTML=K('10^{\\,7-2}=100\\,000');
+
+/* ---------- 2D icons ---------- */
+const LEMON=`<svg viewBox="0 0 200 200" width="100%" height="100%"><ellipse cx="100" cy="108" rx="78" ry="62" fill="#ffd200" stroke="#121212" stroke-width="9"/><path d="M168 96 Q190 92 186 112" fill="#ffd200" stroke="#121212" stroke-width="8"/>
+ <path d="M70 40 Q100 20 120 46 Q96 56 70 40Z" fill="#34b44a" stroke="#121212" stroke-width="7"/><ellipse cx="74" cy="92" rx="18" ry="10" fill="#fff6b0"/></svg>`;
+$('lemon').innerHTML=LEMON;
+const ICON={
+ talk:`<svg viewBox="0 0 160 160" width="160" height="160"><path d="M20 30 H140 a14 14 0 0 1 14 14 V96 a14 14 0 0 1 -14 14 H70 L38 140 L44 110 H20 a14 14 0 0 1 -14 -14 V44 a14 14 0 0 1 14 -14Z" fill="#fff" stroke="#121212" stroke-width="8"/><circle cx="52" cy="70" r="9" fill="#121212"/><circle cx="80" cy="70" r="9" fill="#121212"/><circle cx="108" cy="70" r="9" fill="#121212"/></svg>`,
+ car:`<svg viewBox="0 0 160 160" width="160" height="160"><path d="M18 100 L28 66 Q34 52 50 52 H110 Q126 52 132 66 L142 100 Z" fill="#ff5f5f" stroke="#121212" stroke-width="8" stroke-linejoin="round"/><rect x="12" y="96" width="136" height="30" rx="12" fill="#ff5f5f" stroke="#121212" stroke-width="8"/><rect x="46" y="62" width="30" height="26" fill="#bfe3f5"/><rect x="84" y="62" width="30" height="26" fill="#bfe3f5"/><circle cx="44" cy="128" r="16" fill="#2e2e33" stroke="#121212" stroke-width="6"/><circle cx="116" cy="128" r="16" fill="#2e2e33" stroke="#121212" stroke-width="6"/><path d="M148 60 q10 10 0 20 M156 52 q16 18 0 36" stroke="#ffd200" stroke-width="7" fill="none" stroke-linecap="round"/></svg>`,
+ quake:`<svg viewBox="0 0 160 160" width="160" height="160"><circle cx="80" cy="80" r="70" fill="#ff3b30" stroke="#121212" stroke-width="8"/><path d="M20 84 L44 84 L54 54 L68 112 L82 40 L96 120 L108 64 L116 84 L140 84" stroke="#fff" stroke-width="10" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+ drop:`<svg viewBox="0 0 160 160" width="160" height="160"><path d="M80 14 C100 50 130 76 130 104 A50 50 0 0 1 30 104 C30 76 60 50 80 14Z" fill="#4da3ff" stroke="#121212" stroke-width="8"/><ellipse cx="62" cy="100" rx="10" ry="18" fill="#cfe8ff"/></svg>`,
+ lemon:LEMON.replace('width="100%" height="100%"','width="160" height="160"'),
+ coffee:`<svg viewBox="0 0 160 160" width="160" height="160"><path d="M30 60 H120 V110 a30 30 0 0 1 -30 30 H60 a30 30 0 0 1 -30 -30Z" fill="#fffaf0" stroke="#121212" stroke-width="8"/><path d="M120 72 a20 20 0 0 1 0 40" stroke="#121212" stroke-width="8" fill="none"/><rect x="38" y="66" width="74" height="16" fill="#6b3e1f"/><path d="M60 46 q-8 -14 0 -26 M84 46 q-8 -14 0 -26" stroke="#d9d9d9" stroke-width="7" fill="none" stroke-linecap="round"/></svg>`};
+$('bub').innerHTML=`<svg viewBox="0 0 470 300" width="470" height="300"><path d="M30 20 H440 a20 20 0 0 1 20 20 V200 a20 20 0 0 1 -20 20 H120 L60 280 L70 220 H30 a20 20 0 0 1 -20 -20 V40 a20 20 0 0 1 20 -20Z" fill="#fff" stroke="#121212" stroke-width="8"/>
+ <circle cx="90" cy="120" r="44" fill="url(#av)"/><defs><linearGradient id="av"><stop offset="0" stop-color="#34b44a"/><stop offset="1" stop-color="#ffd200"/></linearGradient></defs>
+ <rect x="160" y="80" width="150" height="20" rx="10" fill="#d9d9d9"/><rect x="160" y="125" width="110" height="20" rx="10" fill="#e6e6e6"/><text class="q" x="330" y="160" font-family="Nunito" font-weight="900" font-size="120" fill="#121212">?</text></svg>`;
+$('ruler').innerHTML=`<svg viewBox="0 0 150 1100" width="150" height="1100"><rect x="20" y="0" width="110" height="1100" rx="18" fill="#ffd200" stroke="#121212" stroke-width="8"/>
+ ${[...Array(10)].map((_,i)=>{const y=1060-i*110;return `<line x1="20" y1="${y}" x2="62" y2="${y}" stroke="#121212" stroke-width="7"/><text x="112" y="${y+16}" text-anchor="end" font-family="Nunito" font-weight="900" font-size="46" fill="#121212">${i+1}</text>`}).join('')}</svg>`;
+
+/* ---------- three ---------- */
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1);renderer.setSize(W,H,false);renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x0b1020,16,48);
+const camera=new THREE.PerspectiveCamera(45,W/H,0.1,400);
+scene.add(new THREE.HemisphereLight(0x8fb0ff,0x1a1420,0.9));
+const moon=new THREE.DirectionalLight(0xcfe0ff,1.4);moon.position.set(-6,12,8);moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);
+Object.assign(moon.shadow.camera,{left:-8,right:8,top:10,bottom:-4,near:1,far:40});scene.add(moon);
+const grad=new THREE.DataTexture(new Uint8Array([90,160,215,255]),4,1,THREE.RedFormat);grad.minFilter=grad.magFilter=THREE.NearestFilter;grad.needsUpdate=true;
+const ctex=(w,h,draw)=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;draw(cv.getContext('2d'),w,h);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;};
+let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+function winTex(base,lit,cols=4){return ctex(256,256,(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);const cw=w/cols;
+  for(let i=0;i<cols;i++){const on=rnd()<0.75;g.fillStyle=on?lit:'#1c2233';g.fillRect(i*cw+cw*0.18,h*0.25,cw*0.64,h*0.5);}
+  g.fillStyle='rgba(255,255,255,.08)';g.fillRect(0,0,w,8);});}
+// ground with glowing street grid
+const groundTex=ctex(1024,1024,(g,w,h)=>{g.fillStyle='#0d1018';g.fillRect(0,0,w,h);g.strokeStyle='rgba(52,180,74,.55)';g.lineWidth=6;
+  for(let i=0;i<=8;i++){g.beginPath();g.moveTo(i*128,0);g.lineTo(i*128,h);g.stroke();g.beginPath();g.moveTo(0,i*128);g.lineTo(w,i*128);g.stroke();}});
+groundTex.wrapS=groundTex.wrapT=THREE.RepeatWrapping;groundTex.repeat.set(12,12);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshLambertMaterial({map:groundTex,emissiveMap:groundTex,emissive:0xffffff,emissiveIntensity:0.35}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+// background skyline
+const bgMats=[0,1,2,3,4].map(()=>new THREE.MeshLambertMaterial({map:winTex('#20263a','#ffcf6b',3),emissiveMap:winTex('#000','#ffcf6b',3),emissive:0xffffff,emissiveIntensity:0.3,color:0x8090b0}));
+const bgGeo=new THREE.BoxGeometry(1,1,1);
+for(let i=0;i<200;i++){const x=(rnd()*2-1)*24,z=-4-rnd()*28;if(Math.abs(x)<4.2&&z>-7)continue;
+  const h=0.8+rnd()*rnd()*7,w=0.6+rnd()*1.2;const m=new THREE.Mesh(bgGeo,bgMats[i%5].clone());m.material.map=m.material.map.clone();m.material.map.needsUpdate=true;
+  m.material.map.wrapS=m.material.map.wrapT=THREE.RepeatWrapping;m.material.map.repeat.set(1,Math.round(h/0.5));m.material.emissiveMap=m.material.map;
+  m.scale.set(w,h,w);m.position.set(x,h/2,z);scene.add(m);}
+// stars & clouds
+{const g=new THREE.BufferGeometry();const p=[];for(let i=0;i<900;i++){const a=rnd()*Math.PI*2,e=rnd()*1.4,r=150;p.push(Math.cos(a)*Math.cos(e)*r,20+Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r);}
+ g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));const st=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.1,fog:false}));scene.add(st);}
+const cloudMat=new THREE.MeshLambertMaterial({color:0xdfe6ff,transparent:true,opacity:0.55,fog:false});
+for(let i=0;i<26;i++){const c=new THREE.Group();const y=14+i*9;for(let k=0;k<5;k++){const s=new THREE.Mesh(new THREE.SphereGeometry(1.4+rnd(),12,10),cloudMat);s.position.set(k*1.6-3,rnd()*0.6,rnd()*1.2);s.scale.y=0.45;c.add(s);}
+ c.position.set((i%2?-1:1)*(4+rnd()*4)+3.2,y,-2+rnd()*3);scene.add(c);}
+
+/* ---------- data towers ---------- */
+const FH=0.6, GAP=0.06;
+const floorGeo=new THREE.BoxGeometry(1,1,1);
+const palette={g:['#1e3a2a','#7ee08a'],y:['#3a3420','#ffd200'],b:['#1c2b44','#9fd0ff'],p:['#3a1f33','#ff9fd0']};
+function makeTower(x,z,col='g',maxF=15,width=1.1){
+  const grp=new THREE.Group();grp.position.set(x,0,z);scene.add(grp);
+  const [base,lit]=palette[col];
+  const floors=[];
+  for(let i=0;i<maxF;i++){const tx=winTex(base,lit,4);const m=new THREE.Mesh(floorGeo,new THREE.MeshLambertMaterial({map:tx,emissiveMap:tx,emissive:0xffffff,emissiveIntensity:0.9}));
+    m.castShadow=true;m.receiveShadow=true;m.scale.set(width,FH-GAP,width);m.visible=false;grp.add(m);
+    const edge=new THREE.Mesh(new THREE.BoxGeometry(width+0.06,0.05,width+0.06),new THREE.MeshBasicMaterial({color:lit}));m.add(edge);edge.scale.set(1/width,1/(FH-GAP),1/width);edge.position.y=0.5;
+    floors.push(m);}
+  // linear (continuous) body
+  const lt=winTex(base,lit,4);lt.wrapS=lt.wrapT=THREE.RepeatWrapping;
+  const body=new THREE.Mesh(floorGeo,new THREE.MeshLambertMaterial({map:lt,emissiveMap:lt,emissive:0xffffff,emissiveIntensity:0.9}));body.castShadow=true;body.visible=false;grp.add(body);
+  const cap=new THREE.Mesh(new THREE.BoxGeometry(width+0.08,0.08,width+0.08),new THREE.MeshBasicMaterial({color:lit}));grp.add(cap);cap.visible=false;
+  return {grp,floors,body,cap,width,lit,
+    setLinear(h,op=1){body.visible=h>0.001;body.scale.set(width,Math.max(h,0.001),width);body.position.y=h/2;lt.repeat.set(1,Math.max(1,h/FH));cap.visible=h>0.001;cap.position.y=h;floors.forEach(f=>f.visible=false);},
+    setFloors(n,pop=1,hl=null){body.visible=false;cap.visible=false;
+      floors.forEach((f,i)=>{const a=clamp01(n-i);f.visible=a>0.001;const s=oback(a,1.5);f.scale.set(width*Math.min(1.08,0.4+0.6*s),(FH-GAP)*Math.max(0.01,s),width*Math.min(1.08,0.4+0.6*s));
+        f.position.y=i*FH+(FH-GAP)/2+(1-a)*0.6;f.material.emissiveIntensity=0.9+(hl&&hl(i)?1.6:0);f.material.color.set(hl&&hl(i)?0xfff3b0:0xffffff);});},
+    topY(n){return n*FH;},
+  };}
+// scene towers
+const TX=1.1;const T1=makeTower(-TX,0,'b',9), T2=makeTower(TX,0,'y',9);            // hook / dB / quake
+const LX=[-1.65,-0.55,0.55,1.65];const L=LX.map((x,i)=>makeTower(x,0,i===3?'y':'g',i===3?7:4,0.8)); // 10,100,1000,1e6
+const PH=makeTower(0,0,'g',15,1.4);                                        // pH tower
+// colour pH floors
+const phCol=i=>new THREE.Color().setHSL(lerp(0.0,0.78,i/14),0.85,0.55);
+PH.floors.forEach((f,i)=>{const tx=ctex(256,256,(g,w,h)=>{const c=phCol(i);g.fillStyle=`#${c.clone().multiplyScalar(0.45).getHexString()}`;g.fillRect(0,0,w,h);
+  for(let k=0;k<4;k++){g.fillStyle=`#${c.getHexString()}`;g.fillRect(k*64+12,64,40,128);}});f.material.map=tx;f.material.emissiveMap=tx;
+  f.children[0].material=new THREE.MeshBasicMaterial({color:phCol(i)});});
+const elev=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.42,0.12),new THREE.MeshBasicMaterial({color:0xffd200}));scene.add(elev);
+
+/* ---------- labels ---------- */
+const labelsEl=$('labels');
+function mk(cls,html){const d=document.createElement('div');d.className='abs '+cls;d.innerHTML=html;labelsEl.appendChild(d);return d;}
+const sig={t1:mk('sign','<span class="s"></span><span class="n"></span>'),t2:mk('sign','<span class="s"></span><span class="n"></span>')};
+const lsig=['10','100','1000','1 000 000'].map(v=>mk('sign g',`<span class="n">${v}</span>`));
+const ic1=mk('icon',''),ic2=mk('icon','');
+const tags=[...Array(6)].map(()=>mk('tag','×10'));
+const chips=[1,2,3].map(n=>mk('chip',n));
+const phNums=[...Array(15)].map((_,i)=>mk('chip',i));phNums.forEach(c=>{c.style.width='64px';c.style.height='64px';c.style.lineHeight='64px';c.style.fontSize='36px';c.style.marginLeft='-32px';c.style.marginTop='-32px';});
+const icW=mk('icon',ICON.drop),icL=mk('icon',ICON.lemon),icC=mk('icon',ICON.coffee);
+const elevTag=mk('elev','×1');
+const qArrow=mk('elev','?');
+const tmpV=new THREE.Vector3();const proj=(x,y,z)=>{tmpV.set(x,y,z).project(camera);return [(tmpV.x+1)/2*W,(1-tmpV.y)/2*H];};
+const place=(el,x,y,o,tr='')=>{el.style.left=x+'px';el.style.top=y+'px';el.style.opacity=o;el.style.transform=tr;};
+
+/* ---------- camera ---------- */
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const keys=[
+ [0.0, V(0.4,2.2,8.6),  V(0,1.6,0)],
+ [5.2, V(0.4,2.3,8.8),  V(0,1.8,0)],
+ [6.6, V(0.6,4.0,9.6),  V(0.8,9.0,0)],
+ [7.6, V(0.6,4.0,9.6),  V(0.8,9.0,0)],
+ [11.4,V(-0.8,3.2,10.5),V(0.4,5.0,0)],
+ [13.4,V(5,13,26),      V(0,4,-2)],
+ [16.9,V(5,13,26),      V(0,4,-2)],
+ [17.8,V(0.3,2.6,10.4), V(0,2.0,0)],
+ [22.9,V(0.3,2.6,10.4), V(0,2.0,0)],
+ [24.6,V(1.2,3.0,9.6),  V(1.65,40,0)],
+ [25.4,V(1.2,3.0,9.6),  V(1.65,40,0)],
+ [26.4,V(0.3,2.7,10.4), V(0,2.0,0)],
+ [30.4,V(0.3,2.7,10.4), V(0,2.0,0)],
+ [31.4,V(1.3,2.5,6.6),  V(0.55,1.3,0)],
+ [37.9,V(1.3,2.5,6.8),  V(0.55,1.3,0)],
+ [39.0,V(0.2,3.4,10.4), V(0,2.6,0)],
+ [56.8,V(0.4,3.5,10.8), V(0,2.6,0)],
+ [57.9,V(0.9,4.6,12.6), V(0.5,4.5,0)],
+ [73.0,V(1.1,4.7,13.0), V(0.5,4.5,0)],
+ [80,  V(1.1,4.7,13.0), V(0.5,4.5,0)],
+];
+function camAt(o){let i=0;while(i<keys.length-2&&o>keys[i+1][0])i++;const [a,p0,q0]=keys[i],[b,p1,q1]=keys[i+1];const u=ioc(seg(o,a,b));
+  const p=p0.clone().lerp(p1,u),q=q0.clone().lerp(q1,u);p.x+=0.04*Math.sin(o*0.6);return [p,q];}
+
+/* ---------- master ---------- */
+const END=74.0;window.DURATION=END/SP;
+function renderAt(t){const o=t*SP;
+  // visibility windows
+  const showT=o<17.4||(o>38.6&&o<57.4);
+  const showL=o>17.6&&o<38.6;
+  const showPH=o>57.2;
+  [T1,T2].forEach(x=>x.grp.visible=showT);L.forEach(x=>x.grp.visible=showL);PH.grp.visible=showPH;elev.visible=showPH;
+  // sink/rise transitions
+  const rise=(a,b)=>ioc(seg(o,a,b));
+  /* --- hook towers (linear magnitude) --- */
+  if(o<17.4){
+    const grow=ioc(seg(o,5.35,6.7));
+    const h6=1.2*rise(0,0.5), h8=lerp(1.6,120,grow)*rise(0.6,1.1);
+    const sink=1-ioc(seg(o,16.9,17.4));
+    T1.setLinear(h6*sink);T2.setLinear(h8*sink);
+  } else if(o>38.6&&o<57.4){
+    const up1=seg(o,39.6,40.8)*6, up2=seg(o,42.4,43.6)*8;
+    const sink=1-ioc(seg(o,56.8,57.4));
+    const hl2=(o>44.0&&o<47.7)||(o>50.1&&o<53.2)?(i=>i>=6):null;
+    T1.setFloors(up1*sink);T2.setFloors(up2*sink,1,hl2);
+  }
+  /* --- linear vs log towers --- */
+  if(showL){
+    const vals=[10,100,1000,1e6],k=3/1000,tA=[18.6,19.5,20.35,21.1];
+    const toLog=ioc(seg(o,25.6,26.8));
+    const hlF=(o>31.8&&o<38.0)?(i=>true):null;
+    L.forEach((tw,i)=>{const g=ioc(seg(o,tA[i],tA[i]+(i===3?1.6:0.5)));
+      if(o<26.2){tw.setLinear(vals[i]*k*g*(1-toLog));}
+      else{const nF=[1,2,3,6][i];const f=seg(o,26.4+i*0.25,27.4+i*0.25+(i===3?1.5:0))*nF;
+        const sink=1-ioc(seg(o,38.0,38.6));tw.setFloors(f*sink,1,i===2&&o>31.8&&o<38?(j=>o>31.9+j*0.33):null);}});
+  }
+  /* --- pH tower --- */
+  let elevF=7;
+  if(showPH){
+    PH.setFloors(seg(o,57.3,58.1)*15);
+    elevF=7-5*ioc(seg(o,61.6,63.2));if(o>65.7)elevF=lerp(2,7,ioc(seg(o,65.8,66.6)));
+    elev.position.set(0,elevF*FH+FH/2,0.73);
+  }
+  // camera + shake
+  let [cp,cq]=camAt(o);
+  const shake=(o<7.2?1:0)*(0.06+0.05*Math.sin(o*2))+pulse(o,48.0,49.2,0.1,0.4)*0.05;
+  cp.x+=shake*Math.sin(o*53);cp.y+=shake*Math.cos(o*61);
+  camera.position.copy(cp);camera.lookAt(cq);scene.updateMatrixWorld(true);renderer.render(scene,camera);
+
+  /* --- labels --- */
+  // hook / dB / quake signs on T1,T2
+  {let s1='',s2='',n1='',n2='',op=0,y1=1.2,y2=1.6;
+   if(o<17.4){op=seg(o,0.2,0.6)*(1-seg(o,16.6,17.0));s1='magnitud';s2='magnitud';n1='6';n2='8';y1=1.2*seg(o,0,0.5);y2=Math.min(lerp(1.6,120,ioc(seg(o,5.35,6.7))),5.2);}
+   else if(o<48.0){op=pulse(o,40.0,48.0,0.4,0.3);s1='conversación';s2='tráfico';n1='60 dB';n2='80 dB';y1=6*FH*seg(o,39.6,40.8);y2=8*FH*seg(o,42.4,43.6);}
+   else {op=pulse(o,48.0,57.0,0.3,0.3);s1='sismo';s2='sismo';n1='6';n2='8';y1=6*FH;y2=8*FH;}
+   const show2=o<17.4?1:o<48?seg(o,42.5,42.9):1;
+   const [x1,yy1]=proj(-TX,y1+0.15,0),[x2,yy2]=proj(TX,y2+0.15,0);
+   sig.t1.querySelector('.s').textContent=s1;sig.t1.querySelector('.n').textContent=n1;sig.t2.querySelector('.s').textContent=s2;sig.t2.querySelector('.n').textContent=n2;
+   place(sig.t1,x1,yy1-150,op);place(sig.t2,x2,Math.max(yy2-150,560),op*show2);
+   // icons on top
+   const icOp=o>38.6&&o<57?pulse(o,40.2,57,0.3,0.3):0;
+   ic1.innerHTML=o<48?ICON.talk:ICON.quake;ic2.innerHTML=o<48?ICON.car:ICON.quake;
+   place(ic1,x1,yy1-250,icOp,`scale(0.7)`);place(ic2,x2,Math.max(yy2-150,560)-100,icOp*show2,`scale(0.7)`);}
+  // ×10 tags on traffic/quake floors 7–8
+  tags.forEach((tg,i)=>{let op=0,x=0,y=0;
+    if(i<2&&((o>44.1&&o<47.7)||(o>50.3&&o<53.2))){const t0=o<48?44.2:50.4;op=pulse(o,t0+i*0.35,o<48?47.7:53.2,0.15,0.2);[x,y]=proj(TX-0.95,(6+i)*FH+FH/2,0.3);}
+    else if(o>26.4&&o<30.4&&i<6){op=pulse(o,27.4+i*0.25,30.4,0.15,0.3);[x,y]=proj(1.65,i*FH+FH/2,0.45);}
+    place(tg,x,y,op,`scale(${oback(clamp01(op*1.2))})`);});
+  // linear signs
+  lsig.forEach((el,i)=>{const tA=[18.6,19.5,20.35,21.1][i];const op=showL?pulse(o,tA,38.2,0.25,0.3):0;let h;
+    if(o<26.4){h=Math.min([10,100,1000,1e6][i]*0.003*ioc(seg(o,tA,tA+(i===3?1.6:0.5))),4.6);}else h=[1,2,3,6][i]*FH;
+    const [x,y]=proj(LX[i],h+0.1,0);place(el,x,Math.max(y-100,560),op,'scale(0.82)');});
+  // floor counter chips on 1000 tower
+  chips.forEach((c,i)=>{const op=pulse(o,31.9+i*0.33,38.0,0.12,0.3);const [x,y]=proj(1.1,i*FH+FH/2,0.5);place(c,x,y,op,`scale(${oback(clamp01(op*1.3))})`);});
+  // pH labels
+  phNums.forEach((c,i)=>{const op=showPH?seg(o,57.4+i*0.05,57.7+i*0.05):0;const [x,y]=proj(-0.95,i*FH+FH/2,0.7);place(c,x,y,op*(i===7||i===2||i===5?1:0.75));
+    c.style.background=`#${phCol(i).getHexString()}`;c.style.color='#121212';});
+  {const [x7,y7]=proj(1.3,7*FH+FH/2,0.7),[x2,y2]=proj(1.3,2*FH+FH/2,0.7),[x5,y5]=proj(1.3,5*FH+FH/2,0.7);
+   place(icW,x7+60,y7,showPH?seg(o,58.2,58.6):0,`scale(${0.75*oback(seg(o,58.2,58.6))})`);
+   place(icL,x2+60,y2,showPH?seg(o,60.0,60.4):0,`scale(${0.75*oback(seg(o,60.0,60.4))})`);
+   place(icC,x5+60,y5,o>66.7?seg(o,66.7,67.1):0,`scale(${0.75*oback(seg(o,66.7,67.1))})`);
+   const [xe,ye]=proj(0,elevF*FH+FH/2,0.73);
+   const fl=Math.round(7-elevF);const val=Math.pow(10,Math.max(0,Math.min(5,fl)));
+   elevTag.textContent='×'+val.toLocaleString('es-DO').replace(/,/g,' ');
+   place(elevTag,xe-330,ye-40,showPH&&o<65.8?pulse(o,61.4,65.8,0.2,0.2):0,`scale(0.8)`);
+   place(qArrow,xe-330,ye-40,o>67.4?seg(o,67.4,67.8):0,`scale(0.8)`);
+   qArrow.textContent=o>67.4?'7 → 5 : ×?':'?';}
+
+  /* --- overlays --- */
+  {const p=oback(seg(o,0.05,0.5),1.4),q=seg(o,6.9,7.3);setEl($('h1'),o>0.05?1-q:0,unfold(p)+` translateY(${-q*40}px)`);}
+  {const p=oback(seg(o,9.6,10.1),1.4),out=seg(o,11.2,11.6);setEl($('ruler'),o>9.6?1-out:0,unfold(p));}
+  // lemon: pops at 15.9, goes to top-right corner, flies to floor 2 at 59.9
+  {const el=$('lemon');let op=0,x=800,y=900,s=1;
+   if(o<59.6){const p=oback(seg(o,15.9,16.3),1.7);const c=ioc(seg(o,16.9,17.6));op=o>15.9?1:0;x=lerp(440,880,c);y=lerp(860,40,c);s=lerp(1,0.6,c)*p;}
+   else{op=1-seg(o,60.2,60.4);const [x2,y2]=proj(1.3,2*FH+FH/2,0.7);const c=ioc(seg(o,59.6,60.2));x=lerp(880,x2-20,c);y=lerp(40,y2-80,c);s=lerp(0.6,0.6,c);}
+   el.style.left=x+'px';el.style.top=y+'px';setEl(el,op,`scale(${s})`);}
+  // formulas (one at a time)
+  const F=(id,a,b)=>setEl($(id),pulse(o,a,b,0.3,0.25),unfold(oback(seg(o,a,a+0.4),1.3)));
+  F('fLog',33.3,38.1);F('fDb',45.6,47.9);F('fEq',51.4,53.1);F('fEn',53.15,56.9);F('fPh',63.3,65.75);
+  {const q=oback(seg(o,71.2,71.6),1.6);setEl($('bub'),o>71.2?1:0,`scale(${q})`);$('bub').querySelector('.q').setAttribute('transform',`translate(0,${-8*Math.abs(Math.sin(o*4))})`);}
+}
+window.renderAt=renderAt;
+window.frame=t=>new Promise(r=>{renderAt(t);requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)));});
+document.fonts.ready.then(()=>setTimeout(()=>{renderAt(0);window.READY=true;},300));
+</script>
+</body>
+</html>
