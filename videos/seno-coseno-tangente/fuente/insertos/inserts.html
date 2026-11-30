@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Insertos: el porqué</title>
+<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css">
+<style>
+@font-face{font-family:CMB;src:url(node_modules/katex/dist/fonts/KaTeX_Main-Bold.woff2)}
+@font-face{font-family:CM;src:url(node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2)}
+@font-face{font-family:CMI;src:url(node_modules/katex/dist/fonts/KaTeX_Math-Italic.woff2)}
+@font-face{font-family:Garamond;font-weight:500;src:url(node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-normal.woff2)}
+@font-face{font-family:Garamond;font-weight:500;font-style:italic;src:url(node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-italic.woff2)}
+:root{--blue:#4da3ff;--pink:#ff6fae;--yellow:#ffd200;--green:#34b44a;--grey:#7f8aa6}
+html,body{margin:0;background:#0f1530;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:CMB,serif;color:#fff;
+  background:radial-gradient(ellipse 80% 60% at 50% 45%,#243566 0%,#18224a 55%,#0d1330 100%)}
+.layer{position:absolute;inset:0;pointer-events:none}
+.abs{position:absolute;opacity:0}
+#wm{position:absolute;left:50px;top:192px;font-family:Garamond;font-weight:500;font-size:72px;line-height:1;opacity:.62;z-index:100;letter-spacing:-1px;white-space:nowrap}
+#wm .w{color:#fff}#wm .e{color:#34b44a;font-style:italic}#wm .a{color:#ffd200;font-style:italic}
+.title{left:60px;right:60px;top:350px;text-align:center;font-size:62px;line-height:1.15}
+.title .y{color:var(--yellow)}
+#cap{position:absolute;left:0;right:0;top:1452px;text-align:center}
+#cap .pill{display:inline-block;background:rgba(10,16,38,.88);border-radius:46px;padding:16px 34px;font-size:56px;line-height:1.15;max-width:900px}
+#cap .w{color:#fff}#cap .c{color:var(--yellow)}#cap .u{color:var(--grey)}
+.formula{left:30px;right:30px;text-align:center;font-size:52px}
+.formula .katex{font-size:1em}
+.box{display:inline-block;border:5px solid var(--yellow);border-radius:26px;padding:12px 28px;background:rgba(10,16,38,.55)}
+.badge{right:60px;top:200px;padding:10px 22px;border-radius:22px;border:4px solid var(--yellow);font-size:36px;color:var(--yellow);background:rgba(10,16,38,.6)}
+.lbl{position:absolute;transform:translate(-50%,-50%);font-size:48px;white-space:nowrap}
+.lbl .katex{font-size:1em}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg class="layer" id="bg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+  <svg class="layer" id="draw" width="1080" height="1920" viewBox="0 0 1080 1920">
+    <defs>
+      <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1920"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="glow2" filterUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1920"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <g id="g"></g>
+  </svg>
+  <div class="layer" id="labels"></div>
+  <div class="layer" id="ui">
+    <div class="abs title" id="title"></div>
+    <div class="abs badge" id="badge">¿dónde se rompe la tangente?</div>
+    <div id="forms"></div>
+    <div id="cap"></div>
+  </div>
+  <div id="wm"><span class="w">L</span><span class="e">e</span><span class="w">M</span><span class="a">a</span></div>
+</div>
+<script src="node_modules/katex/dist/katex.min.js"></script>
+<script src="words.js"></script>
+<script>
+const SP=1.15,LEAD=0.25,TAIL=0.35,D2R=Math.PI/180;
+// raw-audio segments of the insert narration (seconds)
+window.SEGS=[[0.0,30.62],[31.15,60.1],[60.80,69.55],[70.30,82.20],[82.75,88.45]];
+window.NFR=SEGS.map(([a,b])=>Math.round((LEAD+(b-a)/SP+TAIL)*30));
+const clamp01=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,t)=>a+(b-a)*t,seg=(t,a,b)=>clamp01((t-a)/(b-a));
+const ioc=x=>{x=clamp01(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const oback=(x,s=1.8)=>{x=clamp01(x);const c=s+1;return 1+c*Math.pow(x-1,3)+s*Math.pow(x-1,2)};
+const pulse=(t,a,b,fi=.25,fo=.25)=>Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));
+const $=id=>document.getElementById(id);const K=s=>katex.renderToString(s,{throwOnError:false});
+
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const BG=[...Array(26)].map(()=>({x:rnd()*1080,y:rnd()*1920,s:90+rnd()*130,ch:['θ','π','°','1','√','30','45','60','90'][Math.floor(rnd()*9)],v:6+rnd()*10,r:-12+rnd()*24}));
+function drawBG(t){let s='<defs><linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".035"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>';
+  for(let i=0;i<4;i++){const x=((i*330+t*14)%1500)-300;s+=`<polygon points="${x},0 ${x+170},0 ${x-430},1920 ${x-600},1920" fill="url(#st)"/>`;}
+  BG.forEach(b=>{const y=((b.y-t*b.v)%2100+2100)%2100-100;s+=`<text x="${b.x}" y="${y}" font-family="CMB" font-size="${b.s}" fill="#fff" opacity="0.045" transform="rotate(${b.r} ${b.x} ${y})">${b.ch}</text>`;});
+  $('bg').innerHTML=s;}
+const WD=WORDS.map(([w,a,b])=>({w,a,b}));
+function drawCap(r,k){const [a0,b0]=SEGS[k];const idx=WD.map((x,i)=>i).filter(i=>WD[i].a>=a0-0.05&&WD[i].b<=b0+0.1);
+  const chunks=[];let cur=[];idx.forEach(i=>{cur.push(i);if(/[.,:;?!…»]$/.test(WD[i].w)||cur.length>=4){chunks.push(cur);cur=[];}});if(cur.length)chunks.push(cur);
+  let ci=-1;chunks.forEach((c,j)=>{if(WD[c[0]].a-0.12<=r)ci=j;});const el=$('cap');if(ci<0){el.innerHTML='';return;}
+  const ch=chunks[ci];const last=WD[ch[ch.length-1]];const next=chunks[ci+1];if(r>last.b+1.0&&(!next||r<WD[next[0]].a-0.12)){el.innerHTML='';return;}
+  el.innerHTML=`<span class="pill">${ch.map(i=>{const x=WD[i];const cls=r<x.a?'u':(r<=x.b+0.05?'c':'w');return `<span class="${cls}">${x.w}</span>`;}).join(' ')}</span>`;}
+
+const T=(x,y,txt,{size=48,fill='#fff',anchor='middle',op=1,font='CMB'}={})=>op>0.01?`<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${font}" font-size="${size}" fill="${fill}" opacity="${op}">${txt}</text>`:'';
+const Ln=(x1,y1,x2,y2,c,w,op=1,extra='')=>op>0.01?`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${op}" ${extra}/>`:'';
+const Poly=(pts,fill,op)=>op>0.01?`<polygon points="${pts.map(p=>p.join(',')).join(' ')}" fill="${fill}" opacity="${op}"/>`:'';
+function hatch(x1,y1,x2,y2,dx,dy,c,op){if(op<=0.01)return '';let s='';const n=14;for(let i=0;i<=n;i++){const x=lerp(x1,x2,i/n),y=lerp(y1,y2,i/n);s+=Ln(x,y,x+dx,y+dy,c,3,op*0.6);}return s;}
+function arc(cx,cy,r,a0,a1,c,op){const p0=[cx+r*Math.cos(a0*D2R),cy-r*Math.sin(a0*D2R)],p1=[cx+r*Math.cos(a1*D2R),cy-r*Math.sin(a1*D2R)];return op>0.01?`<path d="M${p0[0]} ${p0[1]} A${r} ${r} 0 0 0 ${p1[0]} ${p1[1]}" fill="none" stroke="${c}" stroke-width="6" opacity="${op}"/>`:'';}
+function rightMark(x,y,dx,dy,op){return op>0.01?`<path d="M${x+dx*26} ${y} L${x+dx*26} ${y+dy*26} L${x} ${y+dy*26}" fill="none" stroke="#fff" stroke-width="3" opacity="${op}"/>`:'';}
+
+/* HTML labels & formulas with KaTeX */
+const L={};function lab(id,x,y,tex,op,col='#fff',size=48){let d=L[id];if(!d){d=document.createElement('div');d.className='lbl';$('labels').appendChild(d);L[id]=d;}
+  if(d.dataset.k!==tex){d.innerHTML=K(tex);d.dataset.k=tex;}d.style.left=x+'px';d.style.top=y+'px';d.style.opacity=op;d.style.color=col;d.style.fontSize=size+'px';}
+const F={};function form(id,top,tex,op,size=52,box=true){let d=F[id];if(!d){d=document.createElement('div');d.className='abs formula';$('forms').appendChild(d);F[id]=d;}
+  const key=tex+box;if(d.dataset.k!==key){d.innerHTML=box?`<span class="box">${K(tex)}</span>`:K(tex);d.dataset.k=key;}d.style.top=top+'px';d.style.opacity=op;d.style.fontSize=size+'px';
+  d.style.transform=`scale(${0.92+0.08*ioc(op)})`;}
+function hideAll(){Object.values(L).forEach(d=>d.style.opacity=0);Object.values(F).forEach(d=>d.style.opacity=0);}
+function title(html,op){const el=$('title');el.innerHTML=html;el.style.opacity=op;}
+
+function renderIns(k,u){const [a0,b0]=SEGS[k];const r=a0+Math.max(0,u-LEAD)*SP;const dur=NFR[k]/30;
+  drawBG(u+10*k);drawCap(r,k);hideAll();
+  const fin=seg(u,0,0.35),fout=1-seg(u,dur-0.25,dur);const vis=Math.min(fin,fout);
+  $('badge').style.opacity=(k<4?1:0);
+  let s='';
+  if(k===0){ // ---------- why sin/cos/tan are these shadows ----------
+    title('¿Por qué son <span class="y">seno</span> y <span class="y">coseno</span>?',vis);
+    const CX=540,CY=930,R=250,th=40,c=Math.cos(th*D2R),sn=Math.sin(th*D2R);const P=[CX+R*c,CY-R*sn],Fo=[CX+R*c,CY];
+    s+=Ln(CX-R-110,CY,CX+R+110,CY,'#9aa6c4',4,0.8)+hatch(CX-R-110,CY,CX+R+110,CY,-16,22,'#9aa6c4',0.6);
+    s+=Ln(CX,CY+R+90,CX,CY-R-110,'#9aa6c4',4,0.8)+hatch(CX,CY+R+90,CX,CY-R-110,-22,-16,'#9aa6c4',0.6);
+    s+=`<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#fff" stroke-width="5" opacity=".9"/>`;
+    const wx=CX+R,tn=Math.tan(th*D2R),ty=CY-R*tn;
+    s+=Ln(wx,CY+R*0.6,wx,CY-R*2.0,'#cfd6ea',4,0.85)+hatch(wx,CY+R*0.6,wx,CY-R*2.0,22,16,'#cfd6ea',0.7);
+    // big triangle (tangent)
+    const big=seg(r,21.0,21.6);
+    s+=Poly([[CX,CY],[wx,CY],[wx,ty]],'#ffd200',0.14*big);
+    s+=Ln(CX,CY,wx,ty,'#ffd200',5,big,'filter="url(#glow2)"');
+    s+=Ln(CX,CY,wx,CY,'#ffd200',10,pulse(r,26.4,30.6,0.2,0.3),'filter="url(#glow)"');
+    s+=Ln(wx,CY,wx,ty,'#ffd200',16,big,'filter="url(#glow)"');
+    // small triangle
+    s+=Poly([[CX,CY],Fo,P],'#ffffff',0.10);
+    const hOp=1+1.2*pulse(r,11.9,15.0,0.2,0.3);
+    s+=Ln(CX,CY,P[0],P[1],'#fff',5*hOp,1,hOp>1.05?'filter="url(#glow)"':'');
+    const pk=1+0.8*(pulse(r,5.3,8.3,0.2,0.3)+pulse(r,17.6,18.9,0.15,0.3)),bl=1+0.8*(pulse(r,8.4,11.8,0.2,0.3)+pulse(r,19.2,20.9,0.15,0.3));
+    s+=Ln(Fo[0],Fo[1],P[0],P[1],'#ff6fae',12*pk,1,'filter="url(#glow)"');
+    s+=Ln(CX,CY,Fo[0],Fo[1],'#4da3ff',12*bl,1,'filter="url(#glow)"');
+    s+=rightMark(Fo[0],Fo[1],-1,-1,0.9);
+    s+=arc(CX,CY,70,0,th,'#34b44a',0.9)+T(CX+108*Math.cos(th/2*D2R),CY-108*Math.sin(th/2*D2R)+16,'θ',{size:44,fill:'#7ee08a',font:'CMI'});
+    s+=`<circle cx="${P[0]}" cy="${P[1]}" r="14" fill="#fff" filter="url(#glow2)"/>`;
+    s+=T((CX+P[0])/2-30,(CY+P[1])/2-18,'1',{size:58,op:seg(r,12.2,12.6)});
+    lab('op',Fo[0]-48,(CY+P[1])/2,'\\text{op}',seg(r,5.8,6.2),'#ff6fae',40);
+    lab('ad',(CX+Fo[0])/2,CY+44,'\\text{ady}',seg(r,9.6,10.0),'#4da3ff',40);
+    lab('h1',wx+60,(CY+ty)/2,'h',seg(r,28.4,28.8),'#ffd200',54);
+    lab('one',(CX+wx)/2+60,CY+44,'1',pulse(r,26.4,30.6,0.2,0.3),'#ffd200',48);
+    form('a',1240,'\\operatorname{sen}\\theta=\\dfrac{\\text{opuesto}}{\\text{hipotenusa}}',pulse(r,5.3,8.35,0.25,0.2));
+    form('b',1240,'\\cos\\theta=\\dfrac{\\text{adyacente}}{\\text{hipotenusa}}',pulse(r,8.4,11.85,0.25,0.2));
+    form('c',1240,'\\text{hipotenusa}=\\text{radio}=1',pulse(r,11.9,15.05,0.25,0.2));
+    form('d',1240,'\\operatorname{sen}\\theta=\\dfrac{\\text{op}}{1},\\quad \\cos\\theta=\\dfrac{\\text{ady}}{1}',pulse(r,15.1,20.95,0.25,0.2));
+    form('e',1240,'\\tan\\theta=\\dfrac{\\text{op}}{\\text{ady}}=\\dfrac{h}{1}=h',pulse(r,21.0,31.0,0.25,0.25)*fout);
+  }
+  if(k===1){ // ---------- where the values come from ----------
+    title('¿De dónde salen esos <span class="y">valores</span>?',vis);
+    const eq=pulse(r,37.2,50.75,0.4,0.4), is=seg(r,50.85,51.3)*fout;
+    // intro: two triangle icons
+    const intro=pulse(r,31.2,37.3,0.3,0.3);
+    if(intro>0.01){s+=Poly([[300,1050],[480,1050],[390,894]],'#ff6fae',0.25*intro)+`<polygon points="300,1050 480,1050 390,894" fill="none" stroke="#ff6fae" stroke-width="6" opacity="${intro}"/>`;
+      s+=Poly([[600,1050],[780,1050],[600,870]],'#4da3ff',0.25*intro)+`<polygon points="600,1050 780,1050 600,870" fill="none" stroke="#4da3ff" stroke-width="6" opacity="${intro}"/>`;
+      s+=T(390,1120,'30° · 60°',{size:40,op:intro})+T(690,1120,'45°',{size:40,op:intro});}
+    // equilateral triangle side 1
+    if(eq>0.01){const S=440,bx=320,by=1120,top=[bx+S/2,by-S*Math.sqrt(3)/2],A=[bx,by],B=[bx+S,by],M=[bx+S/2,by];
+      const draw=seg(r,39.4,40.4);
+      s+=`<polygon points="${A} ${B} ${top}" fill="#ffffff" fill-opacity="0.06" stroke="#fff" stroke-width="6" opacity="${eq}" stroke-dasharray="${3*S*draw} ${3*S}"/>`;
+      const half=seg(r,41.2,41.8);
+      s+=Poly([A,M,top],'#ff6fae',0.22*half*eq);
+      s+=Ln(top[0],top[1],M[0],M[1],'#ffd200',5,half*eq,'stroke-dasharray="14 10"');
+      s+=Ln(A[0],A[1],M[0],M[1],'#4da3ff',12,seg(r,42.6,43.0)*eq,'filter="url(#glow)"');
+      s+=Ln(M[0],M[1],top[0],top[1],'#ff6fae',12,seg(r,45.6,46.0)*eq,'filter="url(#glow)"');
+      s+=rightMark(M[0],M[1],-1,-1,half*eq);
+      s+=arc(A[0],A[1],60,0,60,'#34b44a',seg(r,37.8,38.2)*eq)+T(A[0]+92,A[1]-24,'60°',{size:36,fill:'#7ee08a',op:seg(r,37.8,38.2)*eq});
+      s+=`<path d="M${top[0]} ${top[1]+60} A60 60 0 0 1 ${top[0]-30} ${top[1]+52}" fill="none" stroke="#34b44a" stroke-width="6" opacity="${seg(r,37.6,38.0)*half*eq}"/>`+T(top[0]-58,top[1]+110,'30°',{size:36,fill:'#7ee08a',op:seg(r,37.6,38.0)*half*eq});
+      lab('s1',(A[0]+top[0])/2-46,(A[1]+top[1])/2,'1',seg(r,40.4,40.8)*eq,'#fff',52);
+      lab('s2',(B[0]+top[0])/2+46,(B[1]+top[1])/2,'1',seg(r,40.4,40.8)*eq,'#fff',52);
+      lab('s3',(A[0]+B[0])/2+120,by+46,'1',seg(r,40.4,40.8)*(1-seg(r,42.6,42.9))*eq,'#fff',52);
+      lab('hb',(A[0]+M[0])/2,by+50,'\\tfrac12',seg(r,43.9,44.3)*eq,'#4da3ff',52);
+      lab('hh',M[0]+70,(M[1]+top[1])/2,'h',seg(r,45.6,46.0)*(1-seg(r,49.2,49.5))*eq,'#ff6fae',52);
+      lab('hh2',M[0]+96,(M[1]+top[1])/2,'\\tfrac{\\sqrt3}{2}',seg(r,49.2,49.6)*eq,'#ff6fae',52);
+      form('p1',1225,'h=\\sqrt{1-\\left(\\tfrac12\\right)^2}=\\sqrt{1-\\tfrac14}',pulse(r,44.8,48.75,0.25,0.15)*eq);
+      form('p2',1225,'h=\\sqrt{\\tfrac34}=\\dfrac{\\sqrt3}{2}',pulse(r,48.8,50.75,0.2,0.3));
+    }
+    if(is>0.01){const S=420,A=[330,1130],B=[330+S,1130],C=[330,1130-S];const g=seg(r,51.0,51.8);
+      s+=`<polygon points="${A} ${B} ${C}" fill="#4da3ff" fill-opacity="0.12" stroke="#fff" stroke-width="6" opacity="${is}" stroke-dasharray="${3.5*S*g} ${4*S}"/>`;
+      s+=rightMark(A[0],A[1],1,-1,is);
+      s+=Ln(A[0],A[1],B[0],B[1],'#4da3ff',12,seg(r,52.3,52.7)*is,'filter="url(#glow)"')+Ln(A[0],A[1],C[0],C[1],'#ff6fae',12,seg(r,52.3,52.7)*is,'filter="url(#glow)"');
+      s+=arc(B[0],B[1],60,135,180,'#34b44a',seg(r,51.5,51.9)*is)+T(B[0]-96,B[1]-20,'45°',{size:36,fill:'#7ee08a',op:seg(r,51.5,51.9)*is});
+      lab('x1',(A[0]+B[0])/2,A[1]+48,'x',seg(r,54.1,54.5)*is,'#4da3ff',54);lab('x2',A[0]-44,(A[1]+C[1])/2,'x',seg(r,54.1,54.5)*is,'#ff6fae',54);
+      lab('i1',(B[0]+C[0])/2+40,(B[1]+C[1])/2-30,'1',seg(r,51.6,52.0)*is,'#fff',54);
+      form('q1',1225,'x^2+x^2=1',pulse(r,54.1,57.3,0.25,0.2)*is);
+      form('q2',1225,'x=\\sqrt{\\tfrac12}=\\dfrac{\\sqrt2}{2}',seg(r,57.3,57.7)*is);
+    }
+  }
+  if(k===2){ // ---------- why cos is the reversed staircase ----------
+    title('¿Por qué el coseno va <span class="y">al revés</span>?',vis);
+    const CX=420,CY=1000,R=300;
+    s+=Ln(CX-60,CY,CX+R+80,CY,'#9aa6c4',4,0.8)+Ln(CX,CY+60,CX,CY-R-80,'#9aa6c4',4,0.8);
+    s+=`<path d="M${CX+R} ${CY} A${R} ${R} 0 0 0 ${CX} ${CY-R}" fill="none" stroke="#fff" stroke-width="5" opacity=".9"/>`;
+    const th=lerp(60,30,ioc(seg(r,66.4,68.2)));const c=Math.cos(th*D2R),sn=Math.sin(th*D2R);const P=[CX+R*c,CY-R*sn];
+    s+=Ln(CX,CY,CX+R*0.72,CY-R*0.72,'#cfd6ea',3,seg(r,65.0,65.4)*0.7,'stroke-dasharray="10 10"');
+    s+=Poly([[CX,CY],[P[0],CY],P],'#ffffff',0.10);
+    s+=Ln(CX,CY,P[0],P[1],'#fff',5);s+=Ln(P[0],CY,P[0],P[1],'#ff6fae',12,1,'filter="url(#glow)"');s+=Ln(CX,CY,P[0],CY,'#4da3ff',12,1,'filter="url(#glow)"');
+    s+=arc(CX,CY,70,0,th,'#34b44a',0.9)+T(CX+120*Math.cos(th/2*D2R),CY-120*Math.sin(th/2*D2R)+14,Math.round(th)+'°',{size:38,fill:'#7ee08a'});
+    s+=`<circle cx="${P[0]}" cy="${P[1]}" r="14" fill="#fff" filter="url(#glow2)"/>`;
+    const top=th>45;
+    lab('hh',P[0]+80,(CY+P[1])/2,top?'\\tfrac{\\sqrt3}{2}':'\\tfrac12',1,'#ff6fae',48);
+    lab('bb',(CX+P[0])/2,CY+50,top?'\\tfrac12':'\\tfrac{\\sqrt3}{2}',1,'#4da3ff',48);
+    form('m1',1240,'30^\\circ+60^\\circ=90^\\circ',pulse(r,64.0,66.35,0.25,0.2));
+    form('m2',1240,'\\cos\\theta=\\operatorname{sen}(90^\\circ-\\theta)',seg(r,66.4,66.8)*fout);
+  }
+  if(k===3){ // ---------- tangent values ----------
+    title('¿De dónde salen <span class="y">0.58</span> y <span class="y">1.73</span>?',vis);
+    form('t1',640,'\\tan30^\\circ=\\dfrac{\\tfrac12}{\\tfrac{\\sqrt3}{2}}=\\dfrac{1}{\\sqrt3}\\approx0.58',seg(r,71.5,72.0)*fout,54);
+    form('t2',880,'\\tan45^\\circ=\\dfrac{\\tfrac{\\sqrt2}{2}}{\\tfrac{\\sqrt2}{2}}=1',seg(r,76.4,76.9)*fout,54);
+    form('t3',1120,'\\tan60^\\circ=\\dfrac{\\tfrac{\\sqrt3}{2}}{\\tfrac12}=\\sqrt3\\approx1.73',seg(r,80.3,80.8)*fout,54);
+  }
+  if(k===4){ // ---------- tan 90 algebraically ----------
+    title('¿Y en <span class="y">90°</span>?',1);
+    const CX=540,CY=950,R=230;
+    s+=Ln(CX-R-90,CY,CX+R+90,CY,'#9aa6c4',4,0.8)+Ln(CX,CY+R+60,CX,CY-R-80,'#9aa6c4',4,0.8);
+    s+=`<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#fff" stroke-width="5" opacity=".9"/>`;
+    s+=Ln(CX,CY,CX,CY-R,'#ff6fae',14,1,'filter="url(#glow)"');s+=`<circle cx="${CX}" cy="${CY-R}" r="14" fill="#fff" filter="url(#glow2)"/>`;
+    const z=pulse(r,85.7,88.6,0.15,0.2);s+=`<circle cx="${CX}" cy="${CY}" r="${16+16*z}" fill="#4da3ff" opacity="${0.9}"/>`;
+    lab('c0',CX+170,CY+70,'\\cos90^\\circ=0',seg(r,84.4,84.8),'#4da3ff',46);
+    lab('s1',CX-210,CY-R/2,'\\operatorname{sen}90^\\circ=1',seg(r,83.6,84.0),'#ff6fae',46);
+    form('z1',1250,'\\tan90^\\circ=\\dfrac{\\operatorname{sen}90^\\circ}{\\cos90^\\circ}=\\dfrac{1}{0}\\ \\ \\color{#ff5f5f}{\\times}',seg(r,83.5,84.0),54);
+  }
+  $('g').innerHTML=s;
+}
+window.frameIns=(k,u)=>new Promise(res=>{renderIns(k,u);requestAnimationFrame(()=>requestAnimationFrame(()=>res(true)));});
+document.fonts.ready.then(()=>setTimeout(()=>{renderIns(0,0);window.READY=true;},300));
+</script>
+</body>
+</html>
