@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tres sombras de un punto</title>
+<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css">
+<style>
+@font-face{font-family:CMB;src:url(node_modules/katex/dist/fonts/KaTeX_Main-Bold.woff2)}
+@font-face{font-family:CM;src:url(node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2)}
+@font-face{font-family:CMI;src:url(node_modules/katex/dist/fonts/KaTeX_Math-Italic.woff2)}
+@font-face{font-family:Garamond;font-weight:500;src:url(node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-normal.woff2)}
+@font-face{font-family:Garamond;font-weight:500;font-style:italic;src:url(node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-italic.woff2)}
+:root{--blue:#4da3ff;--pink:#ff6fae;--yellow:#ffd200;--green:#34b44a;--grey:#7f8aa6}
+html,body{margin:0;background:#0f1530;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:CMB,serif;color:#fff;
+  background:radial-gradient(ellipse 80% 60% at 50% 45%,#243566 0%,#18224a 55%,#0d1330 100%)}
+.layer{position:absolute;inset:0;pointer-events:none}
+.abs{position:absolute;opacity:0}
+#wm{position:absolute;left:50px;top:192px;font-family:Garamond;font-weight:500;font-size:72px;line-height:1;opacity:.62;z-index:100;letter-spacing:-1px;white-space:nowrap}
+#wm .w{color:#fff}#wm .e{color:#34b44a;font-style:italic}#wm .a{color:#ffd200;font-style:italic}
+.title{left:60px;right:60px;top:350px;text-align:center;font-size:62px;line-height:1.15}
+.title .y{color:var(--yellow)}.title .b{color:var(--blue)}.title .p{color:var(--pink)}
+.sub{left:60px;right:60px;top:430px;text-align:center;font-family:CM;font-size:34px;color:#9aa6c4}
+#cap{position:absolute;left:0;right:0;top:1452px;text-align:center}
+#cap .pill{display:inline-block;background:rgba(10,16,38,.88);border-radius:46px;padding:16px 34px;font-size:56px;line-height:1.15;max-width:900px}
+#cap .w{color:#fff}#cap .c{color:var(--yellow)}#cap .u{color:var(--grey)}
+.formula{left:40px;right:40px;text-align:center;font-size:62px}
+.formula .katex{font-size:1em}
+.box{display:inline-block;border:5px solid var(--yellow);border-radius:26px;padding:14px 30px;background:rgba(10,16,38,.55)}
+.boxp{display:inline-block;border:5px solid var(--pink);border-radius:26px;padding:14px 30px;background:rgba(10,16,38,.55);font-size:64px}
+.badge{right:60px;top:200px;padding:10px 22px;border-radius:22px;border:4px solid var(--yellow);font-size:36px;color:var(--yellow);background:rgba(10,16,38,.6)}
+.bubble{left:100px;right:100px;top:1345px;text-align:center}
+.bubble span{display:inline-block;background:#f2f4f8;color:#121a33;border-radius:26px;padding:18px 30px;font-size:34px;white-space:nowrap;position:relative}
+.bubble span:after{content:"";position:absolute;left:40px;bottom:-26px;border:14px solid transparent;border-top:18px solid #f2f4f8;border-left:18px solid #f2f4f8}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg class="layer" id="bg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+  <svg class="layer" id="draw" width="1080" height="1920" viewBox="0 0 1080 1920">
+    <defs>
+      <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1920"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="glow2" filterUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1920"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <linearGradient id="beamDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680" stop-opacity=".35"/><stop offset="1" stop-color="#ffe680" stop-opacity="0.03"/></linearGradient>
+      <linearGradient id="beamLeft" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ffe680" stop-opacity=".35"/><stop offset="1" stop-color="#ffe680" stop-opacity="0.03"/></linearGradient>
+    </defs>
+    <g id="g"></g>
+  </svg>
+  <div class="layer" id="ui">
+    <div class="abs title" id="title"></div>
+    <div class="abs sub" id="sub"></div>
+    <div class="abs badge" id="badge">¿dónde se rompe la tangente?</div>
+    <div class="abs formula" id="fS" style="top:1262px;font-size:54px"></div>
+    <div class="abs formula" id="fT" style="top:1262px;font-size:54px"></div>
+    <div class="abs formula" id="f90" style="top:1310px"></div>
+    <div class="abs formula" id="fQ" style="top:1215px"></div>
+    <div class="abs bubble" id="bub"><span>Escribe tu resultado en los comentarios</span></div>
+    <div id="cap"></div>
+  </div>
+  <div id="wm"><span class="w">L</span><span class="e">e</span><span class="w">M</span><span class="a">a</span></div>
+</div>
+<script src="node_modules/katex/dist/katex.min.js"></script>
+<script src="words.js"></script>
+<script>
+const W=1080,H=1920,SP=1.15,D2R=Math.PI/180;
+const clamp01=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,t)=>a+(b-a)*t,seg=(t,a,b)=>clamp01((t-a)/(b-a));
+const ioc=x=>{x=clamp01(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const oback=(x,s=1.8)=>{x=clamp01(x);const c=s+1;return 1+c*Math.pow(x-1,3)+s*Math.pow(x-1,2)};
+const pulse=(t,a,b,fi=.25,fo=.25)=>Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));
+const $=id=>document.getElementById(id);const K=s=>katex.renderToString(s,{throwOnError:false});
+const KX=s=>katex.renderToString(s,{throwOnError:false,output:'mathml'});
+
+$('fS').innerHTML='<span class="box">'+K('\\operatorname{sen}\\theta=\\dfrac{\\sqrt{n}}{2}')+'</span>';
+$('fT').innerHTML='<span class="box">'+K('\\tan\\theta=\\dfrac{\\color{#ff6fae}{\\operatorname{sen}\\theta}}{\\color{#4da3ff}{\\cos\\theta}}')+'</span>';
+$('f90').innerHTML='<span class="box">'+K('\\tan 90^\\circ\\ \\text{no existe}')+'</span>';
+$('fQ').innerHTML='<span class="boxp">'+K('\\text{Ahora tú: }\\ \\operatorname{sen}150^\\circ=\\color{#ffd200}{?}')+'</span>';
+
+/* background (same as previous video) */
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const BG=[...Array(26)].map(()=>({x:rnd()*1080,y:rnd()*1920,s:90+rnd()*130,ch:['θ','π','°','1','√','30','45','60','90'][Math.floor(rnd()*9)],v:6+rnd()*10,r:-12+rnd()*24}));
+function drawBG(t){let s='<defs><linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".035"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>';
+  for(let i=0;i<4;i++){const x=((i*330+t*14)%1500)-300;s+=`<polygon points="${x},0 ${x+170},0 ${x-430},1920 ${x-600},1920" fill="url(#st)"/>`;}
+  BG.forEach(b=>{const y=((b.y-t*b.v)%2100+2100)%2100-100;s+=`<text x="${b.x}" y="${y}" font-family="CMB" font-size="${b.s}" fill="#fff" opacity="0.045" transform="rotate(${b.r} ${b.x} ${y})">${b.ch}</text>`;});
+  $('bg').innerHTML=s;}
+/* karaoke captions */
+const WD=WORDS.map(([w,a,b])=>({w,a,b}));
+const chunks=[];{let cur=[];WD.forEach((x,i)=>{cur.push(i);const end=/[.,:;?!…»]$/.test(x.w)||cur.length>=4;if(end){chunks.push(cur);cur=[];}});if(cur.length)chunks.push(cur);}
+function drawCap(o){let ci=-1;for(let k=0;k<chunks.length;k++){if(WD[chunks[k][0]].a-0.12<=o)ci=k;}
+  const el=$('cap');if(ci<0){el.innerHTML='';return;}
+  const ch=chunks[ci];const last=WD[ch[ch.length-1]];const next=chunks[ci+1];
+  if(o>last.b+1.0&&(!next||o<WD[next[0]].a-0.12)){el.innerHTML='';return;}
+  el.innerHTML=`<span class="pill">${ch.map(i=>{const x=WD[i];const cls=o<x.a?'u':(o<=x.b+0.05?'c':'w');return `<span class="${cls}">${x.w}</span>`;}).join(' ')}</span>`;}
+
+/* ---------- drawing helpers ---------- */
+const T=(x,y,txt,{size=48,fill='#fff',anchor='middle',op=1,font='CMB'}={})=>op>0.01?`<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${font}" font-size="${size}" fill="${fill}" opacity="${op}">${txt}</text>`:'';
+const Ln=(x1,y1,x2,y2,c,w,op=1,extra='')=>op>0.01?`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${op}" ${extra}/>`:'';
+function lampIcon(x,y,rot,op){if(op<=0.01)return '';return `<g transform="translate(${x},${y}) rotate(${rot})" opacity="${op}">
+  <path d="M-34 -10 Q0 -60 34 -10 L22 18 L-22 18 Z" fill="#ffd200" stroke="#121a33" stroke-width="5"/><rect x="-16" y="18" width="32" height="14" rx="4" fill="#cfd6ea" stroke="#121a33" stroke-width="4"/>
+  <circle cx="0" cy="-8" r="46" fill="#ffd200" opacity=".18"/></g>`;}
+function hatch(x1,y1,x2,y2,dx,dy,c,op){if(op<=0.01)return '';let s='';const n=14;for(let i=0;i<=n;i++){const x=lerp(x1,x2,i/n),y=lerp(y1,y2,i/n);s+=Ln(x,y,x+dx,y+dy,c,3,op*0.6);}return s;}
+
+/* scene state */
+const END=84.4;window.DURATION=END/SP;
+const TITLES=[[0,6.1,'<span class="y">3 sombras</span> de un punto'],[6.1,9.85,'<span class="y">3 sombras</span> de un punto'],[9.85,14.35,'Un círculo de radio <span class="y">1</span>'],
+ [14.35,18.85,'Lámpara arriba: <span class="b">coseno</span>'],[18.85,22.7,'Lámpara al lado: <span class="p">seno</span>'],[22.7,30.65,'Un láser: <span class="y">tangente</span>'],
+ [30.65,53.45,'Ángulos <span class="y">notables</span>'],[53.45,56.45,'<span class="b">Coseno</span>: la escalera al revés'],[56.45,66.85,'<span class="y">Tangente</span> = seno ÷ coseno'],
+ [66.85,76.15,'¿Y en <span class="y">90°</span>?'],[76.15,90,'Ahora <span class="y">tú</span>']];
+const SUBS=[[30.65,46.6,'el truco de la escalerita']];
+const ANG=[0,30,45,60,90];
+const SQ=['\\tfrac{\\sqrt0}{2}','\\tfrac{\\sqrt1}{2}','\\tfrac{\\sqrt2}{2}','\\tfrac{\\sqrt3}{2}','\\tfrac{\\sqrt4}{2}'];
+
+function renderAt(t){const o=t*SP;drawBG(t);drawCap(o);
+  {let cur=null;TITLES.forEach(T_=>{if(o>=T_[0]&&o<T_[1])cur=T_;});const el=$('title');
+   if(cur){el.innerHTML=cur[2];const a=cur[0]===6.1?1:seg(o,cur[0],cur[0]+0.35),b=cur[1]===6.1?1:1-seg(o,cur[1]-0.3,cur[1]);el.style.opacity=Math.min(a,b);el.style.transform=`translateY(${(1-ioc(a))*20}px)`;}
+   let sc=null;SUBS.forEach(T_=>{if(o>=T_[0]&&o<T_[1])sc=T_;});const se=$('sub');if(sc){se.textContent=sc[2];se.style.opacity=Math.min(seg(o,sc[0]+0.3,sc[0]+0.7),1-seg(o,sc[1]-0.3,sc[1]));}else se.style.opacity=0;}
+  {const b=$('badge');b.style.opacity=pulse(o,8.1,72.6,0.3,0.4);b.style.transform=`scale(${oback(seg(o,8.1,8.5),2)})`;}
+
+  /* ---- circle geometry: big vs small (staircase scenes) ---- */
+  const small=ioc(seg(o,34.9,35.6))*(1-ioc(seg(o,56.4,57.1)));
+  const CX=lerp(540,280,small),CY=lerp(930,920,small),R=lerp(250,180,small);
+  const P=(a,r=1)=>[CX+R*r*Math.cos(a*D2R),CY-R*r*Math.sin(a*D2R)];
+
+  /* ---- angle θ over time ---- */
+  let th=35;
+  if(o<9.85) th=(35+o*48)%360;                   // spinning hook
+  else if(o<14.35) th=lerp(0,35,ioc(seg(o,12.4,13.6)))+ (o>13.6?8*Math.sin((o-13.6)*1.6):0);
+  else if(o<30.65) th=38+14*Math.sin((o-14.35)*0.55);
+  else if(o<56.45) th=-999;                       // multi-angle mode
+  else if(o<66.85){th=o<59.5?40:o<61.9?lerp(40,30,ioc(seg(o,59.4,59.9))):o<64.3?lerp(30,45,ioc(seg(o,61.9,62.5))):lerp(45,60,ioc(seg(o,64.3,64.9)));}
+  else if(o<76.15) th=lerp(60,90,ioc(seg(o,67.0,68.1)));
+  else th=lerp(90,150,ioc(seg(o,76.3,77.4)));
+
+  /* ---- visibility of elements ---- */
+  const circleOp=o<9.85?1:(seg(o,10.7,11.3));
+  const showCos=o<9.85?seg(o,0.5,0.9):(o<30.65?seg(o,16.0,16.5):(o>=56.45&&o<76.15?1:0));
+  const showSin=o<9.85?seg(o,0.12,0.5):(o<30.65?seg(o,20.5,21.0):(o>=56.45&&o<76.15?1:(o>=76.15?1:0)));
+  const showTan=o<9.85?seg(o,1.05,1.45):(o<30.65?seg(o,24.1,24.6):(o>=56.45&&o<76.15?1:0));
+  const tanWall=o<9.85?seg(o,1.05,1.45):(o<30.65?seg(o,26.3,26.8):(o>=56.45&&o<76.15?1:0));
+  const lampUp=o<9.85?0:pulse(o,14.7,22.7,0.4,0.4)*(o<30.65?1:0);
+  const lampSide=o<9.85?0:pulse(o,19.1,22.7,0.4,0.4);
+  const hookFade=1-seg(o,9.5,9.85);
+  let s='';
+  const a=o<9.85?1:1;
+  const fadeAll=(o<9.85?hookFade:1)*(o>=9.85&&o<10.7?0:1);
+
+  // lamps & beams
+  if(lampUp>0.01){s+=`<rect x="${CX-R-60}" y="${CY-R-150}" width="${2*R+120}" height="${R+150}" fill="url(#beamDown)" opacity="${lampUp}"/>`;s+=lampIcon(CX,CY-R-170,180,lampUp);}
+  if(lampSide>0.01){s+=`<rect x="${CX}" y="${CY-R-60}" width="${R+170}" height="${R+60}" fill="url(#beamLeft)" opacity="${lampSide}"/>`;s+=lampIcon(CX+R+190,CY-R*0.45,90,lampSide);}
+
+  // floor / wall
+  const axOp=Math.max(circleOp,0)*fadeAll;
+  s+=Ln(CX-R-110,CY,CX+R+110,CY,'#9aa6c4',4,axOp*0.8)+hatch(CX-R-110,CY,CX+R+110,CY,-16,22,'#9aa6c4',axOp*0.6);
+  s+=Ln(CX,CY+R+90,CX,CY-R-110,'#9aa6c4',4,axOp*0.8)+hatch(CX,CY+R+90,CX,CY-R-110,-22,-16,'#9aa6c4',axOp*0.6);
+  if(o>14.35&&o<30.65){s+=T(CX+R+60,CY+60,'piso',{size:34,fill:'#9aa6c4',font:'CM',op:seg(o,16.0,16.5)*fadeAll});s+=T(CX-30,CY-R-80,'pared',{size:34,fill:'#9aa6c4',font:'CM',anchor:'end',op:seg(o,20.5,21.0)});}
+  // tangent wall x=1
+  const wx=CX+R;
+  if(tanWall>0.01&&small<0.5){s+=Ln(wx,CY+R*0.6,wx,CY-R*2.0,'#cfd6ea',4,tanWall*fadeAll*0.85)+hatch(wx,CY+R*0.6,wx,CY-R*2.0,22,16,'#cfd6ea',tanWall*fadeAll*0.7);}
+  // circle
+  const circLen=2*Math.PI*R;const cp=o<9.85?1:seg(o,10.7,11.4);
+  s+=`<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#fff" stroke-width="5" opacity="${0.9*fadeAll}" stroke-dasharray="${circLen*cp} ${circLen}" transform="rotate(0)"/>`;
+
+  if(th>-999){
+    const [px,py]=P(th);const c=Math.cos(th*D2R),sn=Math.sin(th*D2R);
+    // radius + angle arc
+    const rOp=(o<9.85?1:seg(o,11.6,12.0))*fadeAll;
+    s+=Ln(CX,CY,px,py,'#fff',5,rOp);
+    if(o>9.85&&o<14.35) s+=T((CX+px)/2-24,(CY+py)/2-14,'1',{size:56,op:seg(o,11.7,12.1)});
+    const ar=70;const large=th>180?1:0;const [ax,ay]=[CX+ar*Math.cos(th*D2R),CY-ar*Math.sin(th*D2R)];
+    if(o>9.85||true){const aop=(o<9.85?0.9:seg(o,13.0,13.4))*fadeAll;s+=`<path d="M${CX+ar} ${CY} A${ar} ${ar} 0 ${large} 0 ${ax} ${ay}" fill="none" stroke="#34b44a" stroke-width="6" opacity="${aop}"/>`;
+      const mid=th/2*D2R;s+=T(CX+(ar+38)*Math.cos(mid),CY-(ar+38)*Math.sin(mid)+16,'θ',{size:46,fill:'#7ee08a',font:'CMI',op:aop});}
+    // cos shadow (floor)
+    if(showCos>0.01){s+=Ln(px,py,px,CY,'#4da3ff',3,showCos*0.8*fadeAll,'stroke-dasharray="10 10"');
+      s+=Ln(CX,CY,CX+R*c*Math.min(1,o<9.85?1:seg(o,16.1,17.4)),CY,'#4da3ff',16,showCos*fadeAll,'filter="url(#glow)"');
+      if(o>17.8||o<9.85) s+=T(CX+R*c/2,CY+70,'cos θ',{size:46,fill:'#4da3ff',op:(o<9.85?showCos:seg(o,17.8,18.2))*fadeAll});}
+    // sin shadow (wall)
+    if(showSin>0.01){const hl=1+0.6*pulse(o,80.6,82.4,0.15,0.3);s+=Ln(px,py,CX,py,'#ff6fae',3,showSin*0.8*fadeAll,'stroke-dasharray="10 10"');
+      s+=Ln(CX,CY,CX,CY-R*sn*Math.min(1,(o<9.85||o>=56.45)?1:seg(o,20.6,21.6)),'#ff6fae',16*hl,showSin*fadeAll,'filter="url(#glow)"');
+      if(o>21.8||o<9.85) s+=T(CX-26,CY-R*sn/2+16,o>76.15?'?':'sen θ',{size:o>76.15?60:46,fill:'#ff6fae',anchor:'end',op:(o<9.85?showSin:o>76.15?seg(o,77.4,77.8):seg(o,21.8,22.2))*fadeAll});}
+    // laser / tangent
+    if(showTan>0.01&&(th<89.5||(o<9.85&&Math.cos(th*D2R)>0.12))){const tn=Math.tan(th*D2R);const ty=CY-R*tn;
+      const grow=(o<9.85||o>=56.45)?1:ioc(seg(o,24.2,25.7));const ex=lerp(CX,wx,grow),ey=lerp(CY,ty,grow);
+      s+=Ln(CX,CY,ex,ey,'#ffd200',5,showTan*fadeAll,'filter="url(#glow2)"');
+      if(grow>0.98){s+=`<circle cx="${wx}" cy="${ty}" r="12" fill="#ffd200" filter="url(#glow2)" opacity="${showTan*fadeAll}"/>`;
+        const seg_=(o<9.85||o>=56.45)?1:seg(o,28.3,29.2);s+=Ln(wx,CY,wx,lerp(CY,ty,seg_),'#ffd200',16,showTan*fadeAll*(o<9.85?1:seg(o,28.2,28.4)),'filter="url(#glow)"');
+        let lbl='tan θ',lop=(o<9.85?showTan:seg(o,29.5,29.9));
+        if(o>=56.45){const v=tn;lbl=th<30.5&&o>60.2?'0.58':(Math.abs(th-45)<0.5&&o>63.1?'1':(th>59.5&&o>65.1?'1.73':'tan θ'));lop=1;}
+        s+=T(wx+26,(CY+ty)/2+16,lbl,{size:46,fill:'#ffd200',anchor:'start',op:lop*fadeAll});}}
+    if(th>=89.5&&o>66.85&&o<76.15){ // laser straight up: never hits
+      const up=seg(o,69.6,70.6);s+=Ln(CX,CY,CX,CY-R-150*up,'#ffd200',5,1,'filter="url(#glow2)"');
+      s+=`<path d="M${CX-18} ${CY-R-150*up+30} L${CX} ${CY-R-150*up} L${CX+18} ${CY-R-150*up+30}" stroke="#ffd200" stroke-width="6" fill="none" opacity="${up}"/>`;
+      const no=pulse(o,72.3,76.1,0.2,0.3);s+=T(wx+40,CY-R*1.4,'✕',{size:90,fill:'#ff5f5f',anchor:'start',op:no});}
+    // point
+    s+=`<circle cx="${px}" cy="${py}" r="15" fill="#fff" filter="url(#glow2)" opacity="${(o<9.85?1:seg(o,12.3,12.7))*fadeAll}"/>`;
+  } else {
+    // multi-angle mode on small circle: 5 points + sine bars + staircase
+    const showP=i=>seg(o,[36.0,36.55,37.1,38.1,38.7][i],[36.0,36.55,37.1,38.1,38.7][i]+0.3);
+    ANG.forEach((ang,i)=>{const [px,py]=P(ang);const op=showP(i)*(1-seg(o,56.0,56.45));
+      s+=Ln(CX,CY,px,py,'#fff',3,op*0.6)+`<circle cx="${px}" cy="${py}" r="11" fill="#fff" opacity="${op}"/>`;
+      s+=T(CX+(R+46)*Math.cos(ang*D2R),CY-(R+46)*Math.sin(ang*D2R)+14,ang+'°',{size:34,fill:'#cfd6ea',op:op});
+      s+=Ln(px,py,px,CY,'#ff6fae',8,op*0.75);});
+    // staircase bars
+    const BX=i=>560+i*100,BY=1180,BH=360;
+    ANG.forEach((ang,i)=>{const v=Math.sin(ang*D2R);const g=ioc(seg(o,40.3+i*0.95,40.9+i*0.95));const op=(1-seg(o,56.0,56.45));
+      if(o>39.6){s+=`<rect x="${BX(i)-32}" y="${BY-BH*v*g}" width="64" height="${BH*v*g}" rx="8" fill="#ff6fae" opacity="${0.85*op}" filter="url(#glow)"/>`;
+        s+=T(BX(i),BY+50,ang+'°',{size:34,fill:'#cfd6ea',op:seg(o,39.6,40.0)*op});}
+      // cos bars (reversed staircase), slightly offset
+      const cv=Math.cos(ang*D2R),cg=ioc(seg(o,53.7+i*0.25,54.3+i*0.25));
+      if(o>53.6) s+=`<rect x="${BX(i)+6}" y="${BY-BH*cv*cg}" width="30" height="${BH*cv*cg}" rx="6" fill="#4da3ff" opacity="${0.9*op}"/>`;
+    });
+    s+=Ln(520,1180,1020,1180,'#9aa6c4',4,seg(o,39.6,40.0)*(1-seg(o,56.0,56.45)));
+  }
+  $('g').innerHTML=s;
+  // HTML labels for √n/2 and values over bars (KaTeX)
+  let lab=document.getElementById('barlabels');if(!lab){lab=document.createElement('div');lab.id='barlabels';lab.className='layer';$('ui').appendChild(lab);
+    for(let i=0;i<5;i++){const d=document.createElement('div');d.className='abs';d.style.cssText='width:160px;margin-left:-80px;text-align:center;font-size:40px;color:#ffd0e6';lab.appendChild(d);}}
+  const VALS=['0','\\tfrac12','\\tfrac{\\sqrt2}{2}','\\tfrac{\\sqrt3}{2}','1'];
+  [...lab.children].forEach((d,i)=>{const v=Math.sin(ANG[i]*D2R);const appear=[40.45,41.5,42.35,43.4,44.35][i];const simp=[47.95,48.7,49.4,51.0,52.7][i];
+    const show=th===-999&&o>appear?seg(o,appear,appear+0.3)*(1-seg(o,53.3,53.6)):0;
+    const tex=o<simp?SQ[i]:VALS[i];if(d.dataset.k!==tex){d.innerHTML=K(tex);d.dataset.k=tex;}
+    d.style.left=(560+i*100)+'px';d.style.top=(1180-360*v-110)+'px';d.style.opacity=show;
+    d.style.transform=`scale(${1+0.25*pulse(o,simp,simp+0.5,0.05,0.3)+0.2*pulse(o,45.2,46.2,0.1,0.4)})`;});
+  // formulas
+  $('fS').style.opacity=pulse(o,45.2,47.6,0.25,0.3);
+  $('fT').style.opacity=pulse(o,57.7,66.85,0.3,0.3);
+  $('f90').style.opacity=pulse(o,74.2,76.15,0.25,0.3);
+  $('fQ').style.opacity=o>77.6?seg(o,77.6,78.0):0;$('fQ').style.transform=`scale(${oback(seg(o,77.6,78.1),1.6)})`;
+  $('bub').style.opacity=o>82.2?seg(o,82.2,82.6):0;$('bub').style.transform=`scale(${oback(seg(o,82.2,82.7),1.6)})`;
+}
+window.renderAt=renderAt;
+window.frame=t=>new Promise(r=>{renderAt(t);requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)));});
+document.fonts.ready.then(()=>setTimeout(()=>{renderAt(0);window.READY=true;},300));
+</script>
+</body>
+</html>
