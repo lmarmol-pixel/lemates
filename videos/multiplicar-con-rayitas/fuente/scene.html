@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Multiplicar con rayitas</title>
+<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css">
+<style>
+@font-face{font-family:CMB;src:url(node_modules/katex/dist/fonts/KaTeX_Main-Bold.woff2)}
+@font-face{font-family:CM;src:url(node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2)}
+@font-face{font-family:Garamond;font-weight:500;src:url(node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-normal.woff2)}
+@font-face{font-family:Garamond;font-weight:500;font-style:italic;src:url(node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-italic.woff2)}
+:root{--blue:#4da3ff;--pink:#ff6fae;--yellow:#ffd200;--green:#34b44a;--grey:#7f8aa6}
+html,body{margin:0;background:#0f1530;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:CMB,serif;color:#fff;
+  background:radial-gradient(ellipse 80% 60% at 50% 45%,#243566 0%,#18224a 55%,#0d1330 100%)}
+.layer{position:absolute;inset:0;pointer-events:none}
+.abs{position:absolute;opacity:0}
+#wm{position:absolute;left:50px;top:192px;font-family:Garamond;font-weight:500;font-size:72px;line-height:1;opacity:.62;z-index:100;letter-spacing:-1px;white-space:nowrap}
+#wm .w{color:#fff}#wm .e{color:#34b44a;font-style:italic}#wm .a{color:#ffd200;font-style:italic}
+.title{left:60px;right:60px;top:350px;text-align:center;font-size:62px;line-height:1.15}
+.title .y{color:var(--yellow)}
+.sub{left:60px;right:60px;top:430px;text-align:center;font-family:CM;font-size:34px;color:#9aa6c4}
+#cap{position:absolute;left:0;right:0;top:1452px;text-align:center}
+#cap .pill{display:inline-block;background:rgba(10,16,38,.88);border-radius:46px;padding:16px 34px;font-size:56px;line-height:1.15;max-width:900px}
+#cap .w{color:#fff}#cap .c{color:var(--yellow)}#cap .u{color:var(--grey)}
+.formula{left:40px;right:40px;text-align:center;font-size:62px}
+.formula .katex{font-size:1em}
+.box{display:inline-block;border:5px solid var(--yellow);border-radius:26px;padding:14px 30px;background:rgba(10,16,38,.55)}
+.boxp{display:inline-block;border:5px solid var(--pink);border-radius:26px;padding:14px 30px;background:rgba(10,16,38,.55);font-size:64px}
+.digit{width:200px;margin-left:-100px;text-align:center;font-size:110px;line-height:1}
+.zlabel{width:340px;margin-left:-170px;text-align:center;font-family:CM;font-size:34px;color:#cfd6ea;white-space:nowrap}
+.badge{right:60px;top:200px;padding:10px 22px;border-radius:22px;border:4px solid var(--pink);font-size:40px;color:var(--pink);background:rgba(10,16,38,.6)}
+.bubble{left:100px;right:100px;top:1345px;text-align:center}
+.bubble span{display:inline-block;background:#f2f4f8;color:#121a33;border-radius:26px;padding:18px 30px;font-size:34px;white-space:nowrap;position:relative}
+.bubble span:after{content:"";position:absolute;left:40px;bottom:-26px;border:14px solid transparent;border-top:18px solid #f2f4f8;border-left:18px solid #f2f4f8}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg class="layer" id="bg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+  <svg class="layer" id="draw" width="1080" height="1920" viewBox="0 0 1080 1920">
+    <defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <g id="lines"></g>
+  </svg>
+  <div class="layer" id="ui">
+    <div class="abs title" id="title"></div>
+    <div class="abs sub" id="sub"></div>
+    <div class="abs badge" id="badge">¿y si pasa de 9?</div>
+    <div class="layer" id="digits"></div>
+    <div class="abs formula" id="fA" style="top:1325px"></div>
+    <div class="abs formula" id="fB" style="top:1330px"></div>
+    <div class="abs formula" id="fC" style="top:1325px"></div>
+    <div class="abs formula" id="fD" style="top:1290px"></div>
+    <div class="abs formula" id="fE" style="top:1215px"></div>
+    <div class="abs bubble" id="bub"><span>Escribe tu resultado en los comentarios</span></div>
+    <div id="cap"></div>
+  </div>
+  <div id="wm"><span class="w">L</span><span class="e">e</span><span class="w">M</span><span class="a">a</span></div>
+</div>
+<script src="node_modules/katex/dist/katex.min.js"></script>
+<script src="words.js"></script>
+<script>
+const W=1080,H=1920,SP=1.15;
+const clamp01=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,t)=>a+(b-a)*t,seg=(t,a,b)=>clamp01((t-a)/(b-a));
+const ioc=x=>{x=clamp01(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const oback=(x,s=1.8)=>{x=clamp01(x);const c=s+1;return 1+c*Math.pow(x-1,3)+s*Math.pow(x-1,2)};
+const pulse=(t,a,b,fi=.25,fo=.25)=>Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));
+const $=id=>document.getElementById(id);const K=s=>katex.renderToString(s,{throwOnError:false});
+
+/* ---------- formulas ---------- */
+$('fA').innerHTML='<span class="box">'+K('12\\times13=\\color{#ffd200}{156}')+'</span>';
+$('fB').innerHTML='<span class="box" style="font-size:54px">'+K('12\\times13=\\color{#ffd200}{100}+\\color{#7ee08a}{50}+\\color{#ff9f43}{6}')+'</span>';
+$('fC').innerHTML='<span class="box">'+K('23\\times14=\\color{#ffd200}{322}')+'</span>';
+$('fD').innerHTML='<span style="font-size:56px">'+K('87\\times96:\\ 225\\ \\text{cruces}')+'</span>';
+$('fE').innerHTML='<span class="boxp">'+K('\\text{Ahora tú: }\\ 21\\times13=\\color{#ffd200}{?}')+'</span>';
+
+/* ---------- background floating numbers ---------- */
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const BG=[...Array(26)].map(()=>({x:rnd()*1080,y:rnd()*1920,s:90+rnd()*130,ch:['1','2','3','×','=','+','6','9','5'][Math.floor(rnd()*9)],v:6+rnd()*10,r:-12+rnd()*24}));
+function drawBG(t){let s='<defs><linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".035"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>';
+  for(let i=0;i<4;i++){const x=((i*330+t*14)%1500)-300;s+=`<polygon points="${x},0 ${x+170},0 ${x-430},1920 ${x-600},1920" fill="url(#st)"/>`;}
+  BG.forEach(b=>{const y=((b.y-t*b.v)%2100+2100)%2100-100;s+=`<text x="${b.x}" y="${y}" font-family="CMB" font-size="${b.s}" fill="#fff" opacity="0.045" transform="rotate(${b.r} ${b.x} ${y})">${b.ch}</text>`;});
+  $('bg').innerHTML=s;}
+
+/* ---------- karaoke captions ---------- */
+const WD=WORDS.map(([w,a,b])=>({w,a,b}));
+const chunks=[];{let cur=[];WD.forEach((x,i)=>{cur.push(i);const end=/[.,:;?!…»]$/.test(x.w)||cur.length>=4;if(end){chunks.push(cur);cur=[];}});if(cur.length)chunks.push(cur);}
+function drawCap(o){let ci=-1;for(let k=0;k<chunks.length;k++){if(WD[chunks[k][0]].a-0.12<=o)ci=k;}
+  const el=$('cap');if(ci<0){el.innerHTML='';return;}
+  const ch=chunks[ci];const last=WD[ch[ch.length-1]];const next=chunks[ci+1];
+  const hideAt=next?WD[next[0]].a-0.12:last.b+1.2; if(o>last.b+1.0&&(!next||o<WD[next[0]].a-0.12)){el.innerHTML='';return;}
+  const html=ch.map(i=>{const x=WD[i];const cls=o<x.a?'u':(o<=x.b+0.05?'c':'w');return `<span class="${cls}">${x.w}</span>`;}).join(' ');
+  el.innerHTML=`<span class="pill">${html}</span>`;}
+
+/* ---------- line drawing engine ---------- */
+const CX=540,CY=880,R2=Math.SQRT1_2;
+const toScr=(x,y)=>[CX+R2*(x+y),CY+R2*(-x+y)];
+function geom(a,b,s=38,g=120,L=540){
+  const lines=[];
+  // A: horizontal (local) lines; tens group at y=-g, units at y=+g
+  const grp=(n,c)=>[...Array(n)].map((_,k)=>c+(k-(n-1)/2)*s);
+  const Ay=[...grp(a[0],-g).map(v=>({v,d:'t'})),...grp(a[1],g).map(v=>({v,d:'u'}))];
+  const Bx=[...grp(b[0],-g).map(v=>({v,d:'t'})),...grp(b[1],g).map(v=>({v,d:'u'}))];
+  return {Ay,Bx,L,g};}
+function zoneOf(ay,bx){if(ay.d==='t'&&bx.d==='t')return 'L';if(ay.d==='u'&&bx.d==='u')return 'R';return 'C';}
+// st: {pA:[...0..1 per A line], pB:[...], dots:{L,C,R} counts revealed (float), hl:{L,C,R}, dim, alpha}
+function drawSet(G,st){let s=`<g opacity="${st.alpha}">`;
+  const hl=st.hl||{};
+  // zone halos
+  const zc={L:toScr(-G.g,-G.g),R:toScr(G.g,G.g),Ct:toScr(G.g,-G.g),Cb:toScr(-G.g,G.g)};
+  const halo=(p,col,h)=>h>0.01?`<circle cx="${p[0]}" cy="${p[1]}" r="${95+10*h}" fill="${col}" opacity="${0.16*h}" stroke="${col}" stroke-width="5" stroke-opacity="${0.8*h}"/>`:'';
+  s+=halo(zc.L,'#ffd200',hl.L||0)+halo(zc.R,'#ff9f43',hl.R||0)+halo(zc.Ct,'#34b44a',hl.C||0)+halo(zc.Cb,'#34b44a',hl.C||0);
+  const dimA=st.dim||0;
+  G.Ay.forEach((l,i)=>{const p=st.pA[i]||0;if(p<=0)return;const [x1,y1]=toScr(-G.L/2,l.v),[x2,y2]=toScr(-G.L/2+G.L*p,l.v);
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#4da3ff" stroke-width="${st.w||9}" stroke-linecap="round" filter="url(#glow)" opacity="${1-0.6*dimA}"/>`;});
+  G.Bx.forEach((l,i)=>{const p=st.pB[i]||0;if(p<=0)return;const [x1,y1]=toScr(l.v,-G.L/2),[x2,y2]=toScr(l.v,-G.L/2+G.L*p);
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ff6fae" stroke-width="${st.w||9}" stroke-linecap="round" filter="url(#glow)" opacity="${1-0.6*dimA}"/>`;});
+  // dots in order per zone
+  const cnt={L:0,C:0,R:0};const col={L:'#ffd200',C:'#7ee08a',R:'#ff9f43'};
+  G.Ay.forEach(ay=>G.Bx.forEach(bx=>{const z=zoneOf(ay,bx);const k=cnt[z]++;const rev=(st.dots[z]||0)-k;if(rev<=0)return;const a=oback(clamp01(rev),2.2);
+    const [x,y]=toScr(bx.v,ay.v);s+=`<circle cx="${x}" cy="${y}" r="${(st.dr||13)*a}" fill="${col[z]}" stroke="#0d1330" stroke-width="4"/>`;}));
+  // number labels at line starts
+  if(st.labels){const la=st.labels;
+    const aT=G.Ay.filter(l=>l.d==='t'),aU=G.Ay.filter(l=>l.d==='u'),bT=G.Bx.filter(l=>l.d==='t'),bU=G.Bx.filter(l=>l.d==='u');
+    const mid=arr=>arr.reduce((s,l)=>s+l.v,0)/arr.length;
+    const put=(p,txt,c,o)=>o>0?`<text x="${p[0]}" y="${p[1]+22}" text-anchor="middle" font-family="CMB" font-size="64" fill="${c}" opacity="${o}">${txt}</text>`:'';
+    s+=put(toScr(G.L/2+60,mid(aT)),la.a[0],'#4da3ff',la.oa[0])+put(toScr(G.L/2+60,mid(aU)),la.a[1],'#4da3ff',la.oa[1]);
+    s+=put(toScr(mid(bT),-G.L/2-60),la.b[0],'#ff6fae',la.ob[0])+put(toScr(mid(bU),-G.L/2-60),la.b[1],'#ff6fae',la.ob[1]);}
+  return s+'</g>';}
+const seqP=(o,starts,dur)=>starts.map(t0=>ioc(seg(o,t0,t0+dur)));
+const G12=geom([1,2],[1,3]), G23=geom([2,3],[1,4]), G87=geom([8,7],[9,6],15,120,560);
+const ZX={L:toScr(-120,-120)[0],C:CX,R:toScr(120,120)[0]};
+
+/* digits row */
+const dEl={};['L','C','R'].forEach(z=>{const d=document.createElement('div');d.className='abs digit';$('digits').appendChild(d);dEl[z]=d;
+  const l=document.createElement('div');l.className='abs zlabel';$('digits').appendChild(l);dEl[z+'l']=l;});
+const fly=document.createElement('div');fly.className='abs digit';fly.style.fontSize='80px';fly.style.color='#ffd200';$('digits').appendChild(fly);
+const DY=1195;
+function setDigit(z,txt,o,col='#fff',sc=1,dx=0){const d=dEl[z];d.textContent=txt;d.style.left=(ZX[z]+dx)+'px';d.style.top=DY+'px';d.style.opacity=o;d.style.color=col;d.style.transform=`scale(${sc})`;}
+function setZL(z,txt,o){const d=dEl[z+'l'];d.innerHTML=txt;d.style.left=(ZX[z]+(z==='L'?-40:z==='R'?40:0))+'px';d.style.top=(z==='C'?DY+92:DY-52)+'px';d.style.opacity=o;}
+
+/* titles per scene */
+const TITLES=[[0,8.85,'¿<span class="y">12 × 13</span> en 5 segundos?'],[8.85,15.6,'El «método <span class="y">chino</span>»'],[15.6,24.9,'Paso 1: <span class="y">dibuja</span> los números'],
+ [24.9,36.4,'Paso 2: <span class="y">cuenta</span> los cruces'],[36.4,47.3,'¿Por qué <span class="y">funciona</span>?'],[47.3,63.9,'¿Y si una zona pasa de <span class="y">9</span>?'],
+ [63.9,71.4,'Ojo: no es para <span class="y">todo</span>'],[71.4,80,'Ahora <span class="y">tú</span>']];
+const SUBS=[[15.6,24.9,'12 en azul · 13 en rosado'],[24.9,36.4,'izquierda · centro · derecha'],[47.3,63.9,'23 × 14']];
+
+const END=77.7;window.DURATION=END/SP;
+function renderAt(t){const o=t*SP;
+  drawBG(t);drawCap(o);
+  // title
+  {let cur=null;TITLES.forEach(T=>{if(o>=T[0]&&o<T[1])cur=T;});const el=$('title');
+   if(cur){el.innerHTML=cur[2];const a=seg(o,cur[0],cur[0]+0.35),b=1-seg(o,cur[1]-0.3,cur[1]);el.style.opacity=Math.min(a,b);el.style.transform=`translateY(${(1-ioc(a))*20}px)`;}
+   let sc=null;SUBS.forEach(T=>{if(o>=T[0]&&o<T[1])sc=T;});const se=$('sub');if(sc){se.textContent=sc[2];se.style.opacity=Math.min(seg(o,sc[0]+0.2,sc[0]+0.6),1-seg(o,sc[1]-0.3,sc[1]));}else se.style.opacity=0;}
+  // open-loop badge
+  {const b=$('badge');b.style.opacity=pulse(o,13.4,47.5,0.3,0.3);b.style.transform=`scale(${oback(seg(o,13.4,13.8),2)})`;}
+  /* ---- drawings ---- */
+  let svg='';
+  ['L','C','R'].forEach(z=>{setDigit(z,'',0);setZL(z,'',0);});fly.style.opacity=0;
+  if(o<15.5){ // hook + loop: fast 12x13
+    const dim=seg(o,8.9,9.6)*0.0, out=seg(o,15.1,15.5);
+    svg=drawSet(G12,{pA:seqP(o,[4.2,4.4,4.6],0.35),pB:seqP(o,[4.6,4.8,5.0,5.2],0.35),dots:{L:seg(o,5.4,5.7)*1,C:seg(o,5.6,6.1)*5,R:seg(o,5.8,6.3)*6},hl:{},alpha:1-out});
+    const r=seg(o,6.5,6.9);
+    [['L','1',6.5],['C','5',6.8],['R','6',7.1]].forEach(([z,v,t0])=>setDigit(z,v,seg(o,t0,t0+0.2)*(1-seg(o,8.5,8.9)),'#ffd200',oback(seg(o,t0,t0+0.3),2)));
+    $('fA').style.opacity=pulse(o,7.3,8.85,0.25,0.25);
+  } else if(o<36.4){ // step 1 & 2 with 12x13
+    const pA=[ioc(seg(o,16.7,17.3)),ioc(seg(o,18.8,19.3)),ioc(seg(o,19.2,19.7))];
+    const pB=[ioc(seg(o,22.2,22.7)),ioc(seg(o,23.3,23.7)),ioc(seg(o,23.55,23.95)),ioc(seg(o,23.8,24.2))];
+    const dots={L:seg(o,27.4,27.7),C:seg(o,29.0,30.1)*5,R:seg(o,30.5,31.5)*6};
+    const hl={L:pulse(o,27.3,28.8,0.2,0.3),C:pulse(o,28.9,30.4,0.2,0.3),R:pulse(o,30.4,32.0,0.2,0.3)};
+    const out=seg(o,36.0,36.4)*0;
+    svg=drawSet(G12,{pA,pB,dots,hl,alpha:1,labels:{a:['1','2'],b:['1','3'],oa:[seg(o,16.0,16.4),seg(o,18.8,19.1)],ob:[seg(o,20.6,21.0),seg(o,23.3,23.6)]}});
+    const sc=(t0)=>1+0.25*pulse(o,t0,t0+0.6,0.08,0.4);
+    setDigit('L','1',seg(o,27.9,28.2)*(1-seg(o,34.3,34.5)),'#ffd200',sc(32.3));
+    setDigit('C','5',seg(o,30.0,30.3)*(1-seg(o,34.3,34.5)),'#7ee08a',sc(33.0));
+    setDigit('R','6',seg(o,31.3,31.6)*(1-seg(o,34.3,34.5)),'#ff9f43',sc(33.6));
+    $('fA').style.opacity=pulse(o,34.35,36.4,0.25,0.25);
+  } else if(o<47.3){ // why
+    svg=drawSet(G12,{pA:[1,1,1],pB:[1,1,1,1],dots:{L:1,C:5,R:6},hl:{L:pulse(o,40.3,47.3,0.3,0.3),R:pulse(o,42.8,47.3,0.3,0.3),C:pulse(o,45.2,47.3,0.3,0.3)},alpha:1-seg(o,46.9,47.3),labels:{a:['1','2'],b:['1','3'],oa:[1,1],ob:[1,1]}});
+    setDigit('L','100',seg(o,40.5,40.9)*(1-seg(o,46.9,47.3)),'#ffd200',0.75);setZL('L','decenas × decenas',seg(o,40.5,40.9)*(1-seg(o,46.9,47.3)));
+    setDigit('R','6',seg(o,43.0,43.4)*(1-seg(o,46.9,47.3)),'#ff9f43',0.75);setZL('R','unidades × unidades',seg(o,43.0,43.4)*(1-seg(o,46.9,47.3)));
+    setDigit('C','50',seg(o,45.3,45.7)*(1-seg(o,46.9,47.3)),'#7ee08a',0.75);setZL('C','mezcla',seg(o,45.3,45.7)*(1-seg(o,46.9,47.3)));
+    // formula after the digits: show briefly before 47.3 (one text at a time: digits row hidden then)
+  } else if(o<63.9){ // carry: 23x14
+    const pA=seqP(o,[49.6,49.75,49.9,50.05,50.2],0.3), pB=seqP(o,[50.3,50.45,50.6,50.75,50.9],0.3);
+    const dots={L:seg(o,51.3,51.6)*2,C:seg(o,51.9,52.5)*11,R:seg(o,52.6,53.3)*12};
+    const hl={L:pulse(o,51.3,52.2,0.15,0.3)+pulse(o,59.9,61.9,0.2,0.3),C:pulse(o,51.9,52.8,0.15,0.3)+pulse(o,56.6,59.9,0.2,0.3),R:pulse(o,52.6,53.6,0.15,0.3)+pulse(o,54.0,56.4,0.2,0.3)};
+    svg=drawSet(G23,{pA,pB,dots,hl,alpha:1-seg(o,63.5,63.9)*0,labels:{a:['2','3'],b:['1','4'],oa:[seg(o,49.6,49.9),seg(o,49.9,50.2)],ob:[seg(o,50.3,50.6),seg(o,50.6,50.9)]},dr:12});
+    const fade=1-seg(o,62.0,62.3);
+    // right zone: 12 -> 2 (1 flies to centre)
+    const rTxt=o<55.0?'12':'2';setDigit('R',rTxt,seg(o,53.0,53.3)*fade,'#ff9f43',1+0.2*pulse(o,54.9,55.5,0.05,0.3),o<55?0:0);
+    let cTxt=o<57.5?'11':(o<59.0?'12':'2');setDigit('C',cTxt,seg(o,52.3,52.6)*fade,'#7ee08a',1+0.2*pulse(o,57.4,58.0,0.05,0.3)+0.2*pulse(o,58.9,59.5,0.05,0.3));
+    let lTxt=o<61.2?'2':'3';setDigit('L',lTxt,seg(o,51.5,51.8)*fade,'#ffd200',1+0.25*pulse(o,61.1,61.8,0.05,0.3));
+    // flying "1"
+    let fx=null;if(o>55.4&&o<56.6){const u=ioc(seg(o,55.4,56.3));fx=[lerp(ZX.R,ZX.C,u),DY-90-120*Math.sin(Math.PI*u)];}
+    if(o>59.1&&o<60.3){const u=ioc(seg(o,59.1,60.0));fx=[lerp(ZX.C,ZX.L,u),DY-90-120*Math.sin(Math.PI*u)];}
+    if(fx){fly.textContent='+1';fly.style.left=fx[0]+'px';fly.style.top=fx[1]+'px';fly.style.opacity=1;}
+    $('fC').style.opacity=pulse(o,61.9,63.9,0.25,0.25);
+  } else if(o<71.4){ // dense
+    const nA=15,nB=15;const pA=[...Array(nA)].map((_,i)=>ioc(seg(o,64.8+i*0.07,65.2+i*0.07))),pB=[...Array(nB)].map((_,i)=>ioc(seg(o,65.6+i*0.07,66.0+i*0.07)));
+    svg=drawSet(G87,{pA,pB,dots:{L:seg(o,66.8,67.6)*72,C:seg(o,66.9,67.7)*111,R:seg(o,67.0,67.8)*42},hl:{},alpha:1-seg(o,71.0,71.4),w:5,dr:6});
+    $('fD').style.opacity=pulse(o,67.9,71.4,0.3,0.3);
+  } else { // challenge
+    const G21=geom([2,1],[1,3]);
+    svg=drawSet(G21,{pA:seqP(o,[72.9,73.05,73.2],0.3),pB:seqP(o,[73.8,73.95,74.1,74.25],0.3),dots:{},hl:{},alpha:0.85,labels:{a:['2','1'],b:['1','3'],oa:[seg(o,72.9,73.2),seg(o,73.1,73.4)],ob:[seg(o,73.8,74.1),seg(o,74.0,74.3)]}});
+    $('fE').style.opacity=seg(o,71.8,72.2);$('fE').style.transform=`scale(${oback(seg(o,71.8,72.3),1.6)})`;
+    $('bub').style.opacity=seg(o,75.5,75.9);$('bub').style.transform=`scale(${oback(seg(o,75.5,76.0),1.6)})`;
+  }
+  if(o<71.4){$('fE').style.opacity=0;$('bub').style.opacity=0;}
+  if(o<63.9||o>=71.4)$('fD').style.opacity=0;
+  if(o<47.3||o>=63.9)$('fC').style.opacity=0;
+  if(!(o<15.5)&&!(o>=15.5&&o<36.4))$('fA').style.opacity=0;
+  // why-formula: show from 46.8? (kept off to respect one text at a time while digits shown)
+  $('fB').style.opacity=(o>=36.4&&o<47.3)?pulse(o,45.9,47.3,0.25,0.25):0;
+  $('lines').innerHTML=svg;
+}
+window.renderAt=renderAt;
+window.frame=t=>new Promise(r=>{renderAt(t);requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)));});
+document.fonts.ready.then(()=>setTimeout(()=>{renderAt(0);window.READY=true;},300));
+</script>
+</body>
+</html>
