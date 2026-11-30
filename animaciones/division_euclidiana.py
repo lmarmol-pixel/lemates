@@ -199,8 +199,7 @@ class DivisionEuclidiana(Scene):
             g = VGroup(*[Tex(l, font_size=38, color="#3A3A3A") for l in wrap(txt)]).arrange(DOWN, buff=0.12)
             g.move_to(DOWN * 6.85)
             built.append(g)
-        blank = Dot(DOWN * 6.85).set_opacity(0)
-        self.sub = blank.copy()
+        self.sub = VGroup()
         state = {"i": -2, "clock": 0.0}
 
         def upd(m, dt):
@@ -209,7 +208,7 @@ class DivisionEuclidiana(Scene):
             idx = next((i for i, (a, b, _) in enumerate(subs) if a - 0.15 <= t < b), -1)
             if idx != state["i"]:
                 state["i"] = idx
-                m.become(built[idx] if idx >= 0 else blank)
+                m.submobjects = [built[idx]] if idx >= 0 else []
 
         self.sub.add_updater(upd)
         self.add(self.sub)
