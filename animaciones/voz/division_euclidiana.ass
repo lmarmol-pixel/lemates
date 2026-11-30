@@ -1,0 +1,68 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sub,Latin Modern Roman,50,&H003A3A3A,&H003A3A3A,&H00FFFFFF,&H00FFFFFF,0,0,0,0,100,100,0,0,1,3,0,2,90,90,120,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.84,0:00:06.74,Sub,,0,0,0,,Desde la escuela nos enseñaron a dividir: diecisiete entre cinco, da tres, y sobran dos.
+Dialogue: 0,0:00:06.76,0:00:07.49,Sub,,0,0,0,,Fácil.
+Dialogue: 0,0:00:07.51,0:00:08.18,Sub,,0,0,0,,Pero...
+Dialogue: 0,0:00:08.20,0:00:11.32,Sub,,0,0,0,,¿alguna vez te preguntaste por qué eso funciona siempre?
+Dialogue: 0,0:00:11.34,0:00:16.44,Sub,,0,0,0,,¿Quién nos garantiza que, para cualquier división, existe un cociente y un residuo...
+Dialogue: 0,0:00:16.46,0:00:18.47,Sub,,0,0,0,,y que además son únicos?
+Dialogue: 0,0:00:18.49,0:00:22.72,Sub,,0,0,0,,Eso lo garantiza un teorema: el teorema de la división euclidiana.
+Dialogue: 0,0:00:22.74,0:00:28.13,Sub,,0,0,0,,Hoy lo vamos a demostrar paso a paso, y tan visual, que hasta un niño lo puede entender.
+Dialogue: 0,0:00:29.04,0:00:40.55,Sub,,0,0,0,,El teorema dice así: si tienes un número entero a, y un número entero b mayor que cero, entonces existen dos enteros, q y r, tales que a es igual a b por q, más r.
+Dialogue: 0,0:00:40.57,0:00:47.57,Sub,,0,0,0,,Y el residuo r cumple algo muy especial: es mayor o igual que cero, y menor que b.
+Dialogue: 0,0:00:47.59,0:00:51.96,Sub,,0,0,0,,Y lo más importante: esos números, q y r, son únicos.
+Dialogue: 0,0:00:52.80,0:00:54.48,Sub,,0,0,0,,Pensemos en caramelos.
+Dialogue: 0,0:00:54.49,0:00:58.29,Sub,,0,0,0,,Tenemos diecisiete caramelos, y queremos hacer bolsitas de cinco.
+Dialogue: 0,0:00:58.30,0:00:59.85,Sub,,0,0,0,,Llenamos una bolsita...
+Dialogue: 0,0:00:59.87,0:01:00.74,Sub,,0,0,0,,otra...
+Dialogue: 0,0:01:00.76,0:01:01.60,Sub,,0,0,0,,otra...
+Dialogue: 0,0:01:01.62,0:01:03.97,Sub,,0,0,0,,y ya no alcanza para una cuarta.
+Dialogue: 0,0:01:03.99,0:01:06.64,Sub,,0,0,0,,Hicimos tres bolsitas: ese es el cociente.
+Dialogue: 0,0:01:06.67,0:01:09.69,Sub,,0,0,0,,Y sobran dos caramelos: ese es el residuo.
+Dialogue: 0,0:01:09.71,0:01:13.14,Sub,,0,0,0,,Fíjate en algo: lo que sobra siempre es menos de cinco.
+Dialogue: 0,0:01:13.17,0:01:17.44,Sub,,0,0,0,,Porque si sobraran cinco o más, ¡podríamos llenar otra bolsita!
+Dialogue: 0,0:01:17.98,0:01:20.65,Sub,,0,0,0,,Ahora llevémoslo a la recta numérica.
+Dialogue: 0,0:01:20.67,0:01:26.89,Sub,,0,0,0,,Una rana sale del cero, y da saltos de tamaño b: cinco, diez, quince...
+Dialogue: 0,0:01:26.91,0:01:31.70,Sub,,0,0,0,,Los saltos siguen creciendo, y en algún momento se pasarían de a.
+Dialogue: 0,0:01:31.72,0:01:40.67,Sub,,0,0,0,,Así que hay un último salto que no se pasa: el múltiplo más grande de b que es menor o igual que a.
+Dialogue: 0,0:01:40.69,0:01:41.70,Sub,,0,0,0,,A ese lo llamamos b por q.
+Dialogue: 0,0:01:41.72,0:01:49.87,Sub,,0,0,0,,Y la distancia que le falta a la rana para llegar hasta a, es el residuo: r es igual a a, menos b por q.
+Dialogue: 0,0:01:50.81,0:01:52.80,Sub,,0,0,0,,¿Por qué r no puede ser negativo?
+Dialogue: 0,0:01:52.82,0:01:55.54,Sub,,0,0,0,,Porque el salto b por q no se pasó de a.
+Dialogue: 0,0:01:55.56,0:01:57.46,Sub,,0,0,0,,¿Y por qué r es menor que b?
+Dialogue: 0,0:01:57.48,0:02:01.27,Sub,,0,0,0,,Supongamos que r fuera mayor o igual que b.
+Dialogue: 0,0:02:01.29,0:02:04.81,Sub,,0,0,0,,Entonces la rana podría dar un salto más sin pasarse de a...
+Dialogue: 0,0:02:04.83,0:02:06.33,Sub,,0,0,0,,y b por q no sería el último salto.
+Dialogue: 0,0:02:06.35,0:02:09.01,Sub,,0,0,0,,¡Contradicción!
+Dialogue: 0,0:02:09.03,0:02:12.45,Sub,,0,0,0,,Por lo tanto, r es mayor o igual que cero, y menor que b.
+Dialogue: 0,0:02:12.47,0:02:24.08,Sub,,0,0,0,,En lenguaje matemático, esto se apoya en el principio del buen orden: todo conjunto de números naturales que no esté vacío, tiene un elemento más pequeño.
+Dialogue: 0,0:02:24.10,0:02:31.48,Sub,,0,0,0,,Y nuestro residuo es justamente el más pequeño de todos los números a menos b por k que no son negativos.
+Dialogue: 0,0:02:32.13,0:02:35.89,Sub,,0,0,0,,Falta demostrar que q y r son únicos.
+Dialogue: 0,0:02:35.91,0:02:42.47,Sub,,0,0,0,,Imagina que alguien encuentra otra forma: a es igual a b por q prima, más r prima, también con un residuo entre cero y b.
+Dialogue: 0,0:02:42.49,0:02:50.60,Sub,,0,0,0,,Si restamos las dos igualdades, nos queda: b por la diferencia de los cocientes, es igual a la diferencia de los residuos.
+Dialogue: 0,0:02:50.62,0:02:55.77,Sub,,0,0,0,,El lado izquierdo es un múltiplo de b: un número entero de saltos.
+Dialogue: 0,0:02:55.79,0:03:05.18,Sub,,0,0,0,,Pero los dos residuos viven en la misma ventanita, de cero a b, así que su diferencia es más corta que un salto completo.
+Dialogue: 0,0:03:05.20,0:03:08.84,Sub,,0,0,0,,Y el único múltiplo de b más corto que un salto...
+Dialogue: 0,0:03:08.86,0:03:09.63,Sub,,0,0,0,,es el cero.
+Dialogue: 0,0:03:09.65,0:03:13.38,Sub,,0,0,0,,Entonces los residuos son iguales, y los cocientes también.
+Dialogue: 0,0:03:13.40,0:03:14.46,Sub,,0,0,0,,¡Son únicos!
+Dialogue: 0,0:03:15.23,0:03:16.40,Sub,,0,0,0,,¿Y si a es negativo?
+Dialogue: 0,0:03:16.42,0:03:23.37,Sub,,0,0,0,,Funciona igual: la rana salta hacia atrás, hasta el múltiplo de b que queda justo a la izquierda de a.
+Dialogue: 0,0:03:23.39,0:03:29.45,Sub,,0,0,0,,Por ejemplo, menos siete entre tres: el cociente es menos tres, y el residuo es dos.
+Dialogue: 0,0:03:29.47,0:03:34.59,Sub,,0,0,0,,Porque menos siete es igual a tres por menos tres, más dos.
+Dialogue: 0,0:03:34.61,0:03:38.17,Sub,,0,0,0,,Y el residuo sigue siendo positivo y menor que tres.
+Dialogue: 0,0:03:38.94,0:03:40.29,Sub,,0,0,0,,Y eso es todo.
+Dialogue: 0,0:03:40.31,0:03:48.27,Sub,,0,0,0,,Cada vez que divides, este teorema te garantiza que el cociente y el residuo existen, y que son únicos.
+Dialogue: 0,0:03:48.29,0:03:56.74,Sub,,0,0,0,,Así que la próxima vez que hagas una división, acuérdate de la rana: saltos de tamaño b, el último salto que no se pasa...
+Dialogue: 0,0:03:56.76,0:04:00.17,Sub,,0,0,0,,y lo que sobra, siempre es menor que un salto.

@@ -192,26 +192,7 @@ class DivisionEuclidiana(Scene):
 
     # ------------------------------------------------------------------ escena
     def construct(self):
-        # subtítulos sincronizados
-        subs = subtitles()
-        built = []
-        for t0, t1, txt in subs:
-            g = VGroup(*[Tex(l, font_size=38, color="#3A3A3A") for l in wrap(txt)]).arrange(DOWN, buff=0.12)
-            g.move_to(DOWN * 6.85)
-            built.append(g)
-        self.sub = VGroup()
-        state = {"i": -2, "clock": 0.0}
-
-        def upd(m, dt):
-            state["clock"] += dt
-            t = state["clock"]
-            idx = next((i for i, (a, b, _) in enumerate(subs) if a - 0.15 <= t < b), -1)
-            if idx != state["i"]:
-                state["i"] = idx
-                m.submobjects = [built[idx]] if idx >= 0 else []
-
-        self.sub.add_updater(upd)
-        self.add(self.sub)
+        self.sub = None  # los subtítulos se incrustan después con ffmpeg (voz/subtitulos.py)
 
         self.seg1()
         self.seg2()
@@ -220,8 +201,6 @@ class DivisionEuclidiana(Scene):
         self.seg6()
         self.seg7()
         self.seg8()
-        self.sub.clear_updaters()
-        self.remove(self.sub)
         lema_outro(self)
 
     # ------------------------------------------------------------------ 1. gancho
