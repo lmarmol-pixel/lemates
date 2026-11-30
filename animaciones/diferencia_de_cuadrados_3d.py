@@ -66,7 +66,7 @@ class DiferenciaDeCuadrados3D(ThreeDScene):
         return VGroup(*ls)
 
     def construct(self):
-        self.set_camera_orientation(phi=58 * DEGREES, theta=-65 * DEGREES, zoom=1.45)
+        self.set_camera_orientation(phi=58 * DEGREES, theta=-65 * DEGREES, zoom=1.22)
         self.begin_ambient_camera_rotation(rate=0.07)
 
         title = self.fix(Tex("Diferencia de cuadrados", font_size=72, color=INK).move_to(UP * 6.6))
@@ -114,10 +114,10 @@ class DiferenciaDeCuadrados3D(ThreeDScene):
         self.play(Rotate(R2, angle=-PI / 2, axis=OUT), run_time=1.6)
         self.play(R2.animate.move_to(target + OUT * 2.0), run_time=1.6)
         self.play(R2.animate.move_to(target), run_time=1.3)
-        self.play(VGroup(R1, R2).animate.set_stroke(CYAN_EDGE, width=2.2), run_time=0.6)
+        self.play(VGroup(R1, R2).animate.set_stroke(CYAN_EDGE, width=2.2).shift(LEFT * B / 2), run_time=1.0)
 
-        lr = self.show_labels(lbl("a+b", [(A + B) / 2, -0.55, 0], INK, 52),
-                              lbl("a-b", [-0.85, (A - B) / 2, 0], INK, 52))
+        lr = self.show_labels(lbl("a+b", [A / 2, -0.55, 0], INK, 52),
+                              lbl("a-b", [-0.6 - B / 2, (A - B) / 2, 0], INK, 52))
         e = self.swap(e, eq("(a+b)", "(a-b)", size=90).move_to(DOWN * 5.0))
         self.wait(3)
 
