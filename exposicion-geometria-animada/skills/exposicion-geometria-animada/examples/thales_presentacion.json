@@ -1,0 +1,78 @@
+{
+  "title": "Exposición — Teorema de Thales y Teorema fundamental de proporcionalidad",
+  "media_dir": "media",
+  "refs": {
+    "DENS": ["Densidad de los racionales: ", "entre cualesquiera dos números reales distintos existe un número racional."],
+    "CRIT": ["Criterio de igualdad: ", "si para todo racional a/b se cumple «a/b < r si, y sólo si, a/b < s», entonces r = s."],
+    "T6.1": ["Teorema 6.1 (Thales): ", "tres rectas paralelas determinan segmentos proporcionales en cualesquiera dos secantes."],
+    "T6.2": ["Teorema 6.2 (Fundamental de proporcionalidad): ", "una recta que corta dos lados de un triángulo en puntos distintos de sus extremos es paralela al tercer lado si, y sólo si, los segmentos que determina en esos dos lados son proporcionales."],
+    "S3": ["(S3): ", "dados tres puntos distintos y colineales, exactamente uno de ellos se encuentra entre los otros dos."],
+    "E4.6a": ["Ejercicio 4.6(a): ", "si l₁ ∥ l₂, t₁ es secante a l₁ y l₂ en A y B, t₂ lo es en C y D, y l₃ ∥ l₁ corta a t₁ en E con A-E-B, entonces l₃ corta a t₂ en F con C-F-D."],
+    "E4.6b": ["Ejercicio 4.6(b): ", "si una recta es paralela a un lado de un triángulo y corta otro de sus lados en un punto interior, entonces corta al tercer lado en un punto interior."],
+    "CS4": ["(CS4) Construcción de segmentos: ", "dado un segmento AB y un rayo CD, existe un único punto P en el rayo CD tal que CP ≅ AB."],
+    "C5.8.1": ["Corolario 5.8.1: ", "si tres o más rectas paralelas determinan segmentos congruentes en una secante, entonces determinan segmentos congruentes en cualquier otra secante."],
+    "C5.8.2": ["Corolario 5.8.2: ", "dado un número natural n, todo segmento se puede dividir en n segmentos congruentes."],
+    "PROP": ["Propiedad de las proporciones: ", "si r₁/s₁ = r₂/s₂, sumando 1 a cada lado: (r₁ + s₁)/s₁ = (r₂ + s₂)/s₂."],
+    "INT": ["Interposición: ", "si A-B-C, entonces AB + BC = AC."],
+    "P4.1": ["Proposición 4.1: ", "dada una recta y un punto fuera de ella, existe al menos una recta paralela a la recta dada que pasa por el punto."],
+    "P4.5": ["Proposición 4.5: ", "si dos rectas son paralelas a una tercera, entonces son paralelas entre sí."]
+  },
+  "tips": {
+    "I1": "Esta es la «piedra angular» que menciona el libro (pág. 140). Es la idea más difícil de la prueba.",
+    "TH3": "Explique que r y s son números (cocientes de longitudes) y que la prueba compara ambos con cada racional q.",
+    "TH4": "Usamos a = 4, b = 3 para que se vea; en la prueba a y b son cualesquiera enteros positivos con a/b < r.",
+    "TH6": "Aquí está el corazón del argumento: las paralelas copian en t₂ la misma división en partes iguales.",
+    "F3": "El dibujo supone C′ ≠ C a propósito, para ver que eso no puede pasar."
+  },
+  "slides": [
+    {"type": "title", "kicker": "Exposición", "title": "El Teorema de Thales y el Teorema fundamental de proporcionalidad",
+     "subtitle": "Leal, Geometría métrica plana", "detail": "Capítulo 6  ·  Teoremas 6.1 y 6.2  ·  págs. 139–144",
+     "notes": "Portada. Nombre el libro, el capítulo y los dos teoremas. Avance al índice."},
+    {"type": "index", "items": [
+      ["Ideas previas", "Proporciones y el criterio de igualdad con números racionales"],
+      ["Teorema 6.1 (Thales)", "Tres paralelas determinan segmentos proporcionales en dos secantes"],
+      ["La prueba de Thales", "El caso A-B-C con un racional a/b, y los otros dos órdenes"],
+      ["Teorema 6.2 (fundamental)", "En un triángulo: l ∥ BC si, y sólo si, DB/DA = EC/EA"]],
+     "notes": "Índice. El Teorema 6.2 sale del 6.1, así que primero entendemos la prueba de Thales."},
+    {"type": "defs", "title": "Ideas previas", "body_size": 20, "blocks": [
+      ["Colecciones proporcionales", "r₁, …, rₙ y s₁, …, sₙ (positivos) son proporcionales si r₁/s₁ = r₂/s₂ = … = rₙ/sₙ = k."],
+      ["Densidad de los racionales", "Entre cualesquiera dos números reales distintos existe un número racional a/b."],
+      ["Criterio de igualdad (la «piedra angular»)", "Si para todo racional a/b se cumple: a/b < r si, y sólo si, a/b < s; entonces r = s."]],
+     "notes": "Ideas previas. Lo nuevo es el criterio de igualdad: el siguiente video muestra por qué es cierto."},
+    {"type": "video", "id": "I1"},
+    {"type": "statement", "title": "Teorema 6.1 (Teorema de Thales)", "lines": [
+      "Tres rectas paralelas determinan segmentos proporcionales en cualesquiera dos secantes.",
+      {"text": "Si l₁ ∥ l₂ ∥ l₃:    BC / B′C′ = BA / B′A′.", "gold": true}],
+     "notes": "Enunciado. Las tres paralelas «copian» las proporciones de una secante a la otra."},
+    {"type": "results", "items": [
+      "(S3): de tres puntos distintos y colineales, exactamente uno está entre los otros dos.",
+      "Ejercicio 4.6: las paralelas conservan el orden de los puntos de una secante a la otra.",
+      "(CS4): sobre un rayo hay un único punto a una distancia dada del origen.",
+      "Corolario 5.8.1: si tres o más paralelas determinan segmentos congruentes en una secante, los determinan en cualquier otra.",
+      "Corolario 5.8.2: todo segmento se puede dividir en n segmentos congruentes.",
+      "Criterio de igualdad: si a/b < r ⇔ a/b < s para todo racional a/b, entonces r = s."],
+     "notes": "Resultados previos para Thales."},
+    {"type": "video", "id": "TH1"}, {"type": "video", "id": "TH2"}, {"type": "video", "id": "TH3"},
+    {"type": "video", "id": "TH4"}, {"type": "video", "id": "TH5"}, {"type": "video", "id": "TH6"},
+    {"type": "video", "id": "TH7"}, {"type": "video", "id": "TH8"}, {"type": "video", "id": "TH9"},
+    {"type": "video", "id": "TH10"}, {"type": "video", "id": "TH11"},
+    {"type": "statement", "title": "Teorema 6.2 (Teorema fundamental de proporcionalidad)", "size": 28, "top": true, "lines": [
+      "Una recta que corta dos lados de un triángulo en puntos distintos de sus extremos, es paralela al tercero de los lados si, y sólo si, los segmentos que determina en esos dos lados son proporcionales.",
+      {"text": "l ∥ BC   ⇔   DB / DA = EC / EA     (∗)", "gold": true}],
+     "notes": "Enunciado. Es un «si, y sólo si»: hay que probar las dos direcciones."},
+    {"type": "results", "items": [
+      "Teorema 6.1 (Thales): tres paralelas determinan segmentos proporcionales en dos secantes.",
+      "Proposición 4.1: por un punto fuera de una recta pasa una paralela a ella.",
+      "Proposición 4.5: dos rectas paralelas a una tercera son paralelas entre sí.",
+      "Ejercicio 4.6(b): una paralela a un lado que corta otro lado en un punto interior corta al tercero en un punto interior.",
+      "(CS4): sobre un rayo hay un único punto a una distancia dada del origen."],
+     "notes": "Resultados previos para el Teorema 6.2."},
+    {"type": "video", "id": "F1"}, {"type": "video", "id": "F2"}, {"type": "video", "id": "F3"},
+    {"type": "video", "id": "F4"}, {"type": "video", "id": "F5"}, {"type": "video", "id": "F6"},
+    {"type": "defs", "title": "En resumen", "blocks": [
+      ["La idea clave", "Para probar que dos números son iguales basta compararlos con todos los racionales a/b."],
+      ["Teorema 6.1 (Thales)", "Dividimos AB en b partes iguales, llevamos a partes sobre BC y trazamos paralelas: la división se copia en la otra secante."],
+      ["Teorema 6.2 (fundamental)", "(⇒) es Thales con una paralela por A; (⇐) se traza la paralela por B y (CS4) obliga a que C′ = C."]],
+     "notes": "Cierre. Repita la idea clave y la relación entre los dos teoremas."}
+  ]
+}

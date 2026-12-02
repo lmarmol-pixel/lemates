@@ -1,0 +1,19 @@
+{
+  "title": "Exposición — Plantilla",
+  "media_dir": "media",
+  "refs": {
+    "D1": ["Definición de ejemplo: ", "un triángulo es la unión de tres segmentos determinados por tres puntos no colineales."]
+  },
+  "tips": {
+    "V2": "Ejemplo de sugerencia para el orador."
+  },
+  "slides": [
+    {"type": "title", "kicker": "Exposición", "title": "Título del tema", "subtitle": "Autor, Libro", "detail": "Capítulo N  ·  Resultados  ·  págs.", "notes": "Portada."},
+    {"type": "index", "items": [["Primer bloque", "Subtítulo"], ["Segundo bloque", "Subtítulo"]], "notes": "Índice."},
+    {"type": "statement", "title": "Teorema de ejemplo", "lines": ["Enunciado del teorema.", {"text": "Versión simbólica", "gold": true}], "notes": "Enunciado."},
+    {"type": "results", "items": ["Definición de ejemplo: …"], "notes": "Resultados previos."},
+    {"type": "video", "id": "V1"},
+    {"type": "video", "id": "V2"},
+    {"type": "defs", "title": "En resumen", "blocks": [["Idea", "Texto del resumen."]], "notes": "Cierre."}
+  ]
+}
