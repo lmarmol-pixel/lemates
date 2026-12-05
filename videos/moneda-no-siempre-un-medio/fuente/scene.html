@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Moneda: no siempre es un medio</title>
+<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css">
+<style>
+@font-face{font-family:CMB;src:url(node_modules/katex/dist/fonts/KaTeX_Main-Bold.woff2)}
+@font-face{font-family:CM;src:url(node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2)}
+@font-face{font-family:Garamond;font-weight:500;src:url(node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-normal.woff2)}
+@font-face{font-family:Garamond;font-weight:500;font-style:italic;src:url(node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-italic.woff2)}
+:root{--blue:#4da3ff;--pink:#ff6fae;--yellow:#ffd200;--green:#34b44a;--grey:#7f8aa6}
+html,body{margin:0;background:#0f1530;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:CMB,serif;color:#fff;
+  background:radial-gradient(ellipse 80% 60% at 50% 45%,#243566 0%,#18224a 55%,#0d1330 100%)}
+.layer{position:absolute;inset:0;pointer-events:none}
+.abs{position:absolute;opacity:0}
+#wm{position:absolute;left:50px;top:192px;font-family:Garamond;font-weight:500;font-size:72px;line-height:1;opacity:.62;z-index:100;letter-spacing:-1px;white-space:nowrap}
+#wm .w{color:#fff}#wm .e{color:#34b44a;font-style:italic}#wm .a{color:#ffd200;font-style:italic}
+.title{left:60px;right:60px;top:350px;text-align:center;font-size:62px;line-height:1.15}
+.title .y{color:var(--yellow)}
+.sub{left:60px;right:60px;top:432px;text-align:center;font-family:CM;font-size:32px;color:#9aa6c4}
+#cap{position:absolute;left:0;right:0;top:1452px;text-align:center}
+#cap .pill{display:inline-block;background:rgba(10,16,38,.88);border-radius:46px;padding:16px 34px;font-size:56px;line-height:1.15;max-width:900px}
+#cap .w{color:#fff}#cap .c{color:var(--yellow)}#cap .u{color:var(--grey)}
+.formula{left:30px;right:30px;text-align:center;font-size:54px}
+.formula .katex{font-size:1em}
+.box{display:inline-block;border:5px solid var(--yellow);border-radius:26px;padding:12px 28px;background:rgba(10,16,38,.55)}
+.boxp{display:inline-block;border:5px solid var(--pink);border-radius:26px;padding:14px 28px;background:rgba(10,16,38,.55)}
+.lbl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center}
+.lbl .katex{font-size:1em}
+.bubble{left:100px;right:100px;top:1345px;text-align:center}
+.bubble span{display:inline-block;background:#f2f4f8;color:#121a33;border-radius:26px;padding:18px 30px;font-size:34px;white-space:nowrap;position:relative}
+.bubble span:after{content:"";position:absolute;left:40px;bottom:-26px;border:14px solid transparent;border-top:18px solid #f2f4f8;border-left:18px solid #f2f4f8}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg class="layer" id="bg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+  <svg class="layer" id="draw" width="1080" height="1920" viewBox="0 0 1080 1920">
+    <defs>
+      <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1920"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <radialGradient id="gold" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff3a6"/><stop offset=".55" stop-color="#ffd200"/><stop offset="1" stop-color="#c79a00"/></radialGradient>
+      <radialGradient id="silver" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#cfd6ea"/><stop offset="1" stop-color="#8a94ad"/></radialGradient>
+    </defs>
+    <g id="g"></g>
+  </svg>
+  <div class="layer" id="labels"></div>
+  <div class="layer" id="ui">
+    <div class="abs title" id="title"></div>
+    <div class="abs sub" id="sub"></div>
+    <div id="forms"></div>
+    <div class="abs bubble" id="bub"><span>Escribe tu respuesta en los comentarios</span></div>
+    <div id="cap"></div>
+  </div>
+  <div id="wm"><span class="w">L</span><span class="e">e</span><span class="w">M</span><span class="a">a</span></div>
+</div>
+<script src="node_modules/katex/dist/katex.min.js"></script>
+<script src="words.js"></script>
+<script>
+const SP=1.15;
+const clamp01=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,t)=>a+(b-a)*t,seg=(t,a,b)=>clamp01((t-a)/(b-a));
+const ioc=x=>{x=clamp01(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const oback=(x,s=1.8)=>{x=clamp01(x);const c=s+1;return 1+c*Math.pow(x-1,3)+s*Math.pow(x-1,2)};
+const pulse=(t,a,b,fi=.25,fo=.25)=>Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));
+const $=id=>document.getElementById(id);const K=s=>katex.renderToString(s,{throwOnError:false});
+
+let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const BG=[...Array(26)].map(()=>({x:rnd()*1080,y:rnd()*1920,s:90+rnd()*130,ch:['½','%','P','C','X','?','0.5','1/8','|'][Math.floor(rnd()*9)],v:6+rnd()*10,r:-12+rnd()*24}));
+function drawBG(t){let s='<defs><linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".035"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>';
+  for(let i=0;i<4;i++){const x=((i*330+t*14)%1500)-300;s+=`<polygon points="${x},0 ${x+170},0 ${x-430},1920 ${x-600},1920" fill="url(#st)"/>`;}
+  BG.forEach(b=>{const y=((b.y-t*b.v)%2100+2100)%2100-100;s+=`<text x="${b.x}" y="${y}" font-family="CMB" font-size="${b.s}" fill="#fff" opacity="0.045" transform="rotate(${b.r} ${b.x} ${y})">${b.ch}</text>`;});
+  $('bg').innerHTML=s;}
+const WD=WORDS.map(([w,a,b])=>({w,a,b}));
+const chunks=[];{let cur=[];WD.forEach((x,i)=>{cur.push(i);if(/[.,:;?!…»]$/.test(x.w)||cur.length>=4){chunks.push(cur);cur=[];}});if(cur.length)chunks.push(cur);}
+function drawCap(o){let ci=-1;for(let k=0;k<chunks.length;k++){if(WD[chunks[k][0]].a-0.12<=o)ci=k;}
+  const el=$('cap');if(ci<0){el.innerHTML='';return;}
+  const ch=chunks[ci];const last=WD[ch[ch.length-1]];const next=chunks[ci+1];
+  if(o>last.b+1.0&&(!next||o<WD[next[0]].a-0.12)){el.innerHTML='';return;}
+  el.innerHTML=`<span class="pill">${ch.map(i=>{const x=WD[i];const cls=o<x.a?'u':(o<=x.b+0.05?'c':'w');return `<span class="${cls}">${x.w}</span>`;}).join(' ')}</span>`;}
+
+const T=(x,y,txt,{size=48,fill='#fff',anchor='middle',op=1,font='CMB'}={})=>op>0.01?`<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${font}" font-size="${size}" fill="${fill}" opacity="${op}">${txt}</text>`:'';
+const R=(x,y,w,h,fill,op=1,extra='')=>op>0.01&&w>0.5&&h>0.5?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" opacity="${op}" ${extra}/>`:'';
+// coin: face 'C' (cara, gold) or 'X' (cruz, silver); flip = 0..1 squash phase
+function coin(x,y,r,face,{op=1,squash=1,tilt=0,gold=false,silver=false}={}){if(op<=0.01)return '';const isC=face==='C';
+  const fill=gold?'url(#gold)':(silver?'url(#silver)':(isC?'url(#gold)':'url(#silver)'));const sq=Math.max(0.04,Math.abs(squash));
+  return `<g transform="translate(${x},${y}) rotate(${tilt}) scale(1,${sq})" opacity="${op}">
+   <circle r="${r}" fill="${fill}" stroke="#121a33" stroke-width="${r*0.07}"/><circle r="${r*0.8}" fill="none" stroke="#121a33" stroke-opacity=".35" stroke-width="${r*0.04}"/>
+   <text y="${r*0.36}" text-anchor="middle" font-family="CMB" font-size="${r*1.05}" fill="#121a33">${face}</text></g>`;}
+function chip(x,y,face,op,sc=1){if(op<=0.01)return '';const c=face==='C'?'#ffd200':'#4da3ff';
+  return `<g transform="translate(${x},${y}) scale(${sc})" opacity="${op}"><circle r="40" fill="${c}" stroke="#121a33" stroke-width="5"/><text y="16" text-anchor="middle" font-family="CMB" font-size="46" fill="#121a33">${face}</text></g>`;}
+const L={};function lab(id,x,y,tex,op,col='#fff',size=48){let d=L[id];if(!d){d=document.createElement('div');d.className='lbl';$('labels').appendChild(d);L[id]=d;}
+  if(d.dataset.k!==tex){d.innerHTML=K(tex);d.dataset.k=tex;}d.style.left=x+'px';d.style.top=y+'px';d.style.opacity=op;d.style.color=col;d.style.fontSize=size+'px';}
+const F={};function form(id,top,tex,op,{size=54,cls='box'}={}){let d=F[id];if(!d){d=document.createElement('div');d.className='abs formula';$('forms').appendChild(d);F[id]=d;}
+  const key=tex+cls;if(d.dataset.k!==key){d.innerHTML=cls?`<span class="${cls}">${K(tex)}</span>`:K(tex);d.dataset.k=key;}d.style.top=top+'px';d.style.opacity=op;d.style.fontSize=size+'px';d.style.transform=`scale(${0.92+0.08*ioc(op)})`;}
+
+const TITLES=[[0,8.7,'¿Probabilidad de <span class="y">cara</span>?'],[8.7,27.9,'1. La <span class="y">física</span>'],[27.9,33.1,'2. Lo que <span class="y">sabes</span>'],
+ [33.1,46.35,'El <span class="y">frasco</span>'],[46.35,60.5,'¿Cuál moneda <span class="y">sacaste</span>?'],[60.5,70.9,'La próxima: <span class="y">¿cara?</span>'],
+ [70.9,76.05,'Teorema de <span class="y">Bayes</span>'],[76.05,84.85,'La moneda no tiene <span class="y">memoria</span>'],[84.85,99,'Ahora <span class="y">tú</span>']];
+const SUBS=[[10.4,27.9,'Bartoš et al., 2023 · 350 757 lanzamientos'],[46.35,60.5,'1 de cada 10 monedas tiene dos caras']];
+const END=95.7;window.DURATION=END/SP;
+
+function renderAt(t){const o=t*SP;drawBG(t);drawCap(o);
+  Object.values(L).forEach(d=>d.style.opacity=0);Object.values(F).forEach(d=>d.style.opacity=0);
+  {let cur=null;TITLES.forEach(T_=>{if(o>=T_[0]&&o<T_[1])cur=T_;});const el=$('title');
+   if(cur){el.innerHTML=cur[2];const a=seg(o,cur[0],cur[0]+0.35),b=1-seg(o,cur[1]-0.3,cur[1]);el.style.opacity=Math.min(a,b);el.style.transform=`translateY(${(1-ioc(a))*20}px)`;}
+   let sc=null;SUBS.forEach(T_=>{if(o>=T_[0]&&o<T_[1])sc=T_;});const se=$('sub');if(sc){se.textContent=sc[2];se.style.opacity=Math.min(seg(o,sc[0],sc[0]+0.4),1-seg(o,sc[1]-0.3,sc[1]));}else se.style.opacity=0;}
+  let s='';
+  /* ---------- S1 hook ---------- */
+  if(o<8.7){const out=1-seg(o,8.3,8.7);
+    const ph=o*7.5;const sq=Math.cos(ph);const face=sq>=0?'C':'X';const y=820-120*Math.abs(Math.sin(o*2.2));
+    s+=coin(540,y,150,face,{squash:sq,op:out});
+    s+=`<ellipse cx="540" cy="1040" rx="${130-40*Math.abs(Math.sin(o*2.2))}" ry="22" fill="#000" opacity="${0.25*out}"/>`;
+    const half=seg(o,4.4,4.8);const crack=seg(o,7.2,7.5);const shake=crack>0?Math.sin(o*70)*10*(1-seg(o,7.6,8.2)):0;
+    lab('pct',540,1200,'50\\%',seg(o,3.0,3.4)*(1-half)*out,'#fff',90);
+    lab('half',540+shake,1200,'\\tfrac12',half*out,'#ffd200',120);
+    if(crack>0){s+=`<path d="M520 1130 L548 1180 L528 1210 L560 1260 L540 1290" stroke="#ff5f5f" stroke-width="7" fill="none" opacity="${crack*out}" stroke-dasharray="${200*crack} 300"/>`;
+      s+=T(540,1360,'¿siempre?',{size:56,fill:'#ff8fa0',op:crack*out});}
+  }
+  /* ---------- S2 physics ---------- */
+  else if(o<27.9){const fo=1-seg(o,27.5,27.9);
+    // counter
+    const cnt=Math.round(350757*ioc(seg(o,14.4,16.9)));
+    lab('cnt',540,640,cnt.toLocaleString('en-US').replace(/,/g,'\\,')+'\\ \\text{lanzamientos}',seg(o,12.9,13.3)*fo*(1-seg(o,17.6,18.0)),'#fff',56);
+    // tossing coins rain during count
+    for(let i=0;i<9;i++){const tt=(o*1.3+i/9)%1;const x=150+i*95;const yy=760+tt*420;const sq=Math.cos(o*9+i);
+      s+=coin(x,yy,34,sq>0?'C':'X',{squash:sq,op:pulse(o,13.0,17.8,0.4,0.4)*(1-Math.abs(tt-0.5)*1.6)*fo});}
+    // result bars
+    const show=seg(o,18.0,18.4)*fo;const g1=ioc(seg(o,20.6,22.4)),base=1040,H=460;
+    if(show>0.01){s+=R(170,base-H*0.5,740,4,'#fff',0.0);
+      s+=R(250,base-H*0.508*g1,220,H*0.508*g1,'#ffd200',0.9*show,'rx="10"')+R(610,base-H*0.492*g1,220,H*0.492*g1,'#4da3ff',0.9*show,'rx="10"');
+      s+=`<line x1="200" y1="${base-H*0.5}" x2="880" y2="${base-H*0.5}" stroke="#fff" stroke-width="4" stroke-dasharray="14 10" opacity="${show*0.9}"/>`;
+      s+=T(905,base-H*0.5+12,'50%',{size:34,fill:'#cfd6ea',anchor:'start',op:show});
+      s+=`<line x1="190" y1="${base}" x2="890" y2="${base}" stroke="#9aa6c4" stroke-width="5" opacity="${show}"/>`;
+      s+=coin(360,base+80,44,'C',{op:show})+T(360,base+160,'empieza',{size:30,fill:'#cfd6ea',op:show,font:'CM'});
+      s+=T(360,base+196,'y cae igual',{size:30,fill:'#cfd6ea',op:show,font:'CM'});
+      s+=coin(720,base+80,44,'X',{op:show})+T(720,base+160,'cae del',{size:30,fill:'#cfd6ea',op:show,font:'CM'})+T(720,base+196,'otro lado',{size:30,fill:'#cfd6ea',op:show,font:'CM'});
+      lab('p1',360,base-H*0.508*g1-50,'50.8\\%',seg(o,21.4,21.8)*fo,'#ffd200',54);
+      lab('d8',540,base-H*0.5-110,'+0.8\\%\\ \\text{del mismo lado}',seg(o,22.4,22.8)*fo,'#ffd200',38);lab('p2',720,base-H*0.492*g1-50,'49.2\\%',seg(o,21.6,22.0)*fo,'#4da3ff',54);}
+    form('f1',1290,'P(\\text{mismo lado})\\approx0.508\\neq\\tfrac12',pulse(o,23.7,27.9,0.25,0.3));
+  }
+  /* ---------- S3 what you know ---------- */
+  else if(o<33.1){const a=seg(o,28.0,28.4)*(1-seg(o,32.7,33.1));
+    s+=coin(540,800,130,'?',{op:a,gold:true});
+    // eye
+    const e=seg(o,30.8,31.3)*a;s+=`<g opacity="${e}" transform="translate(540,1080)"><path d="M-130 0 Q0 -90 130 0 Q0 90 -130 0Z" fill="#f2f4f8" stroke="#121a33" stroke-width="6"/><circle r="40" fill="#4da3ff"/><circle r="18" fill="#121a33"/></g>`;
+    form('f2',1290,'P(\\text{cara}\\mid\\text{lo que sabes})',seg(o,31.2,31.6)*(1-seg(o,32.7,33.1)));
+  }
+  /* ---------- S4 jar ---------- */
+  else if(o<46.35){const a=seg(o,33.2,33.6)*(1-seg(o,46.0,46.35));
+    const jx=540,jy=900;
+    s+=`<g opacity="${a}"><path d="M${jx-200} ${jy-200} Q${jx-220} ${jy-200} ${jx-220} ${jy-170} L${jx-220} ${jy+170} Q${jx-220} ${jy+220} ${jx-170} ${jy+220} L${jx+170} ${jy+220} Q${jx+220} ${jy+220} ${jx+220} ${jy+170} L${jx+220} ${jy-170} Q${jx+220} ${jy-200} ${jx+200} ${jy-200}" fill="#bfe3f5" fill-opacity=".12" stroke="#cfe8f7" stroke-width="7"/>
+      <rect x="${jx-190}" y="${jy-250}" width="380" height="50" rx="12" fill="#8a94ad" stroke="#121a33" stroke-width="5"/></g>`;
+    const pos=[[-130,140],[-40,150],[50,140],[140,150],[-90,70],[0,80],[90,70],[-130,0],[-40,0],[60,10]];
+    const pick=ioc(seg(o,38.0,39.4));
+    pos.forEach(([dx,dy],i)=>{const isG=i===5;const ap=seg(o,34.9+i*0.06,35.2+i*0.06);let x=jx+dx,y=jy+dy;
+      let op=a*ap;let sc=1;
+      if(i===8){x=lerp(x,jx+360,pick);y=lerp(y,jy-60,pick);sc=lerp(1,1.9,pick);}
+      const hl=isG?pulse(o,36.9,38.3,0.2,0.4):0;
+      if(isG&&hl>0)s+=`<circle cx="${x}" cy="${y}" r="${60+20*hl}" fill="#ffd200" opacity="${0.35*hl}"/>`;
+      s+=coin(x,y,42*sc,i===8&&pick>0.3?'?':'C',{op,gold:isG||i===8&&pick>0.3,silver:!(isG||i===8&&pick>0.3)});});
+    lab('dos',jx-310,jy+80,'\\text{dos caras}',pulse(o,36.9,38.4,0.2,0.3),'#ffd200',40);
+    // three flips -> C C C
+    [40.1,41.3,41.9].forEach((t0,i)=>{s+=chip(320+i*110,1260,'C',seg(o,t0,t0+0.2)*a,oback(seg(o,t0,t0+0.35),2));});
+    lab('q',780,1262,'\\text{¿próxima?}',seg(o,43.3,43.7)*a,'#ffd200',54);
+  }
+  /* ---------- S5 area model ---------- */
+  else if(o<70.9){const a=seg(o,46.4,46.8)*(1-seg(o,70.5,70.9));
+    const X0=140,W0=800,Y0=620,H0=540;
+    const shrink=ioc(seg(o,49.3,50.8)); // normal part height -> 1/8
+    const renorm=ioc(seg(o,55.6,57.4)); // widths -> 47/53 and heights -> full
+    const wG0=W0*0.1,wN0=W0*0.9;const wG=lerp(wG0,W0*0.4706,renorm),wN=lerp(wN0,W0*0.5294,renorm);
+    const hN=lerp(H0,H0/8,shrink)*(1-renorm)+H0*renorm;const gap=6;
+    // ghost of removed part
+    s+=R(X0+wG+gap,Y0,wN-gap,H0-hN,'#4da3ff',0.12*a*(1-renorm),'rx="8"');
+    s+=R(X0,Y0,wG,H0,'#ffd200',0.9*a,'rx="8"');
+    s+=R(X0+wG+gap,Y0+H0-hN,wN-gap,hN,'#4da3ff',0.85*a,'rx="8"');
+    // next flip (S6): split normal part into heads/tails
+    const nx=seg(o,62.3,63.6);
+    if(nx>0){s+=R(X0+wG+gap,Y0,(wN-gap)/2,H0,'#ffd200',0.55*a*nx,'rx="8"');s+=`<line x1="${X0+wG+gap+(wN-gap)/2}" y1="${Y0}" x2="${X0+wG+gap+(wN-gap)/2}" y2="${Y0+H0}" stroke="#121a33" stroke-width="6" opacity="${a*nx}"/>`;
+      s+=T(X0+wG/2,Y0+H0/2+20,'C',{size:80,fill:'#121a33',op:a*nx})+T(X0+wG+gap+(wN-gap)/4,Y0+H0/2+20,'C',{size:80,fill:'#121a33',op:a*nx})+T(X0+wG+gap+3*(wN-gap)/4,Y0+H0/2+20,'X',{size:80,fill:'#121a33',op:a*nx});}
+    // labels
+    lab('lg',X0+wG/2,Y0-50,renorm>0.5?'47\\%':'10\\%',a*(o<60.5?1:1-nx),'#ffd200',48);
+    lab('ln',X0+wG+wN/2,Y0-50,renorm>0.5?'53\\%':'90\\%',a*(o<60.5?1:1-nx),'#4da3ff',48);
+    lab('xg',X0+wG/2,Y0+H0+50,'\\times1',pulse(o,50.9,55.6,0.25,0.3)*a,'#ffd200',44);
+    lab('xn',X0+wG+wN/2,Y0+H0+50,'\\times\\tfrac18',pulse(o,49.3,55.6,0.25,0.3)*a,'#4da3ff',44);
+    lab('tg',X0+wG/2,Y0+H0+50,'\\text{trucada}',seg(o,57.0,57.4)*a*(1-nx),'#ffd200',38);
+    lab('tn',X0+wG+wN/2,Y0+H0+50,'\\text{normal}',seg(o,57.0,57.4)*a*(1-nx),'#4da3ff',38);
+    form('b1',1290,'P(\\text{trucada}\\mid CCC)=\\dfrac{0.1}{0.1+0.9\\cdot\\frac18}\\approx0.47',pulse(o,56.2,60.5,0.3,0.25),{size:46});
+    form('b2',1300,'0.47\\cdot1+0.53\\cdot\\tfrac12\\approx\\color{#ffd200}{0.735}',pulse(o,61.4,70.9,0.3,0.3),{size:52});
+    lab('big',430,Y0-90,'73.5\\%',seg(o,66.8,67.3)*a,'#ffd200',110);
+    {const hb=seg(o,66.8,67.2)*a;const xr=X0+wG+gap+(wN-gap)/2;s+=`<path d="M${X0} ${Y0-20} L${X0} ${Y0-34} L${xr} ${Y0-34} L${xr} ${Y0-20}" stroke="#ffd200" stroke-width="6" fill="none" opacity="${hb}"/>`;}
+    if(o>69.3){const c=seg(o,69.3,69.6)*a;lab('nohalf',840,530,'\\tfrac12',c,'#cfd6ea',80);s+=`<line x1="790" y1="580" x2="890" y2="480" stroke="#ff5f5f" stroke-width="9" stroke-linecap="round" opacity="${c}"/>`;}
+  }
+  /* ---------- S7 Bayes ---------- */
+  else if(o<76.05){const a=seg(o,71.0,71.4)*(1-seg(o,75.7,76.05));
+    form('by',820,'P(A\\mid B)=\\dfrac{P(B\\mid A)\\,P(A)}{P(B)}',a,{size:68});
+    lab('l1',540,1080,'\\text{lo que sabías}\\ \\to\\ \\text{lo que sabes}',seg(o,73.2,73.6)*a,'#cfd6ea',44);
+  }
+  /* ---------- S8 no memory ---------- */
+  else if(o<84.85){const a=seg(o,76.1,76.5)*(1-seg(o,84.5,84.85));
+    s+=coin(540,700,90,'C',{op:a*seg(o,77.5,77.9)})+T(540,830,'moneda justa',{size:34,fill:'#cfd6ea',font:'CM',op:a*seg(o,77.9,78.3)});
+    for(let i=0;i<5;i++){const t0=79.0+i*0.12;s+=chip(260+i*120,1000,'C',seg(o,t0,t0+0.2)*a,oback(seg(o,t0,t0+0.3),2));}
+    const nx=seg(o,80.5,80.9);s+=`<g opacity="${nx*a}" transform="translate(860,1000)"><circle r="40" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="10 8"/></g>`;
+    lab('qq',860,1000,o<81.8?'?':'\\tfrac12',nx*a,'#ffd200',o<81.8?60:56);
+    form('nm',1290,'P(C\\mid CCCCC)=\\tfrac12',seg(o,81.9,82.3)*a);
+  }
+  /* ---------- S9 challenge ---------- */
+  else {const a=seg(o,84.9,85.3);
+    const rows=[{y:760,seq:['X','C','X','C','C'],tgt:'CC',t0:86.6},{y:1010,seq:['X','X','C','X'],tgt:'CX',t0:89.3}];
+    rows.forEach(rw=>{lab('t'+rw.tgt,170,rw.y,rw.tgt==='CC'?'C\\,C':'C\\,X',seg(o,rw.t0-0.3,rw.t0)*a,'#fff',64);
+      rw.seq.forEach((f,i)=>{const t0=rw.t0+0.3+i*0.28;const last=i>=rw.seq.length-2;s+=chip(330+i*110,rw.y,f,seg(o,t0,t0+0.2)*a*(last?1:0.55),oback(seg(o,t0,t0+0.3),2));});
+      lab('n'+rw.tgt,330+rw.seq.length*110+30,rw.y,'\\to ?',seg(o,rw.t0+0.3+rw.seq.length*0.28,rw.t0+0.6+rw.seq.length*0.28)*a,'#ffd200',56);});
+    form('ch',1215,'\\text{¿Qué tarda más en promedio: } CC \\text{ o } CX\\text{?}',seg(o,91.4,91.8),{size:44,cls:'boxp'});
+    $('bub').style.opacity=seg(o,93.5,93.9);$('bub').style.transform=`scale(${oback(seg(o,93.5,94.0),1.6)})`;
+  }
+  if(o<84.85)$('bub').style.opacity=0;
+  $('g').innerHTML=s;
+}
+window.renderAt=renderAt;
+window.frame=t=>new Promise(r=>{renderAt(t);requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)));});
+document.fonts.ready.then(()=>setTimeout(()=>{renderAt(0);window.READY=true;},300));
+</script>
+</body>
+</html>
