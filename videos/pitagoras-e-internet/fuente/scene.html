@@ -93,9 +93,9 @@ const RX=[1.7,0.6]; // received point in the demo
 const TITLES=[[0,4.55,'Un <span class="y">triángulo</span> de 2500 años'],[4.55,11.7,'¿Sin Pitágoras, sin <span class="y">internet</span>?'],
  [11.7,19.35,'Tu WiFi manda <span class="y">ondas</span>'],[19.35,22.6,'Cada onda = un <span class="y">punto</span>'],[22.6,29.15,'La <span class="y">constelación</span>'],
  [29.15,36.05,'El <span class="y">ruido</span>'],[36.05,47.4,'Pitágoras al <span class="y">rescate</span>'],[47.4,54.55,'WiFi 6: <span class="y">1024</span> puntos'],
- [54.55,67.15,'¿Sin Pitágoras, sin <span class="y">internet</span>?'],[67.15,99,'Ahora <span class="y">tú</span>']];
+ [54.55,67.15,'¿Sin Pitágoras, sin <span class="y">internet</span>?'],[67.15,76.6,'Ahora <span class="y">tú</span>'],[76.6,99,'Mándaselo a <span class="y">ese amigo</span>']];
 const SUBS=[[22.6,29.15,'16 puntos · 4 bits cada uno (16-QAM)'],[47.4,54.55,'1024-QAM · 10 bits por punto']];
-const END=77.0;window.DURATION=END/SP;
+const END=83.3;window.DURATION=END/SP;
 
 function grid(op,{bits=0,dimAll=0,hi=null,n=4}={}){let s='';if(op<=0.01)return s;
   const [ox,oy]=P(0,0);s+=Ln(0,oy,1080,oy,'#9aa6c4',3,op*0.6)+Ln(ox,1300,ox,520,'#9aa6c4',3,op*0.6);
@@ -186,15 +186,37 @@ function renderAt(t){const o=t*SP;U=110;VX=0;VY=0;drawBG(t);drawCap(o);
     form('pyt',1220,'a^2+b^2=c^2',seg(o,62.9,63.4)*(1-seg(o,66.8,67.15)),{size:80});
   }
   /* S10: challenge */
-  else {const a=seg(o,67.2,67.6);
+  else {const a=seg(o,67.2,67.6)*(1-ioc(seg(o,76.5,77.2)));const fz=1-ioc(seg(o,76.5,77.2));
     s+=Ln(CX-4*U,CY,CX+4*U,CY,'#9aa6c4',3,a*0.6)+Ln(CX,CY+4*U,CX,CY-4*U,'#9aa6c4',3,a*0.6);
     for(let k=1;k<=3;k++){s+=T(CX+k*U,CY+40,k,{size:30,fill:'#9aa6c4',op:a,font:'CM'})+T(CX-22,CY-k*U+10,k,{size:30,fill:'#9aa6c4',op:a,font:'CM',anchor:'end'});}
     const [ax,ay]=P(1,3),[bx,by]=P(3,1),[rx,ry]=P(2,2.5);
-    s+=Dot(ax,ay,16,'#fff',seg(o,72.7,73.1))+T(ax-24,ay-26,'(1, 3)',{size:36,anchor:'end',op:seg(o,72.7,73.1)});
-    s+=Dot(bx,by,16,'#fff',seg(o,73.9,74.3))+T(bx+26,by+12,'(3, 1)',{size:36,anchor:'start',op:seg(o,73.9,74.3)});
-    s+=Dot(rx,ry,16,'#ff6fae',seg(o,69.6,70.0),'filter="url(#glow)"')+T(rx+26,ry-20,'(2, 2.5)',{size:36,fill:'#ff6fae',anchor:'start',op:seg(o,70.6,71.0)});
-    form('ch',1215,'\\text{¿Te mandaron }(1,3)\\text{ o }(3,1)\\text{?}',seg(o,71.5,71.9),{size:48,cls:'boxp'});
-    $('bub').style.opacity=seg(o,74.8,75.2);$('bub').style.transform=`scale(${oback(seg(o,74.8,75.3),1.6)})`;
+    s+=Dot(ax,ay,16,'#fff',seg(o,72.7,73.1)*fz)+T(ax-24,ay-26,'(1, 3)',{size:36,anchor:'end',op:seg(o,72.7,73.1)*fz});
+    s+=Dot(bx,by,16,'#fff',seg(o,73.9,74.3)*fz)+T(bx+26,by+12,'(3, 1)',{size:36,anchor:'start',op:seg(o,73.9,74.3)*fz});
+    s+=Dot(rx,ry,16,'#ff6fae',seg(o,69.6,70.0)*fz,'filter="url(#glow)"')+T(rx+26,ry-20,'(2, 2.5)',{size:36,fill:'#ff6fae',anchor:'start',op:seg(o,70.6,71.0)*fz});
+    form('ch',1215,'\\text{¿Te mandaron }(1,3)\\text{ o }(3,1)\\text{?}',seg(o,71.5,71.9)*fz,{size:48,cls:'boxp'});
+    $('bub').style.opacity=seg(o,74.8,75.2)*fz;$('bub').style.transform=`scale(${oback(seg(o,74.8,75.3),1.6)})`;
+  }
+  if(o>76.5){ // outro: send it to that friend
+    const cardA=seg(o,76.7,77.2);
+    const X=150,Y=560,Wd=780,Hc=760;
+    s+=`<g opacity="${cardA}"><rect x="${X}" y="${Y}" width="${Wd}" height="${Hc}" rx="46" fill="#0d1330" fill-opacity=".92" stroke="#cfd6ea" stroke-opacity=".5" stroke-width="4"/>
+      <circle cx="${X+70}" cy="${Y+64}" r="30" fill="#7f8aa6"/><text x="${X+120}" y="${Y+76}" font-family="CMB" font-size="34" fill="#fff">ese amigo</text>
+      <line x1="${X}" y1="${Y+120}" x2="${X+Wd}" y2="${Y+120}" stroke="#cfd6ea" stroke-opacity=".25" stroke-width="3"/></g>`;
+    // friend's message
+    const fm=oback(seg(o,79.35,79.75),1.6);
+    if(fm>0.01){s+=`<g transform="translate(${X+40},${Y+170}) scale(${fm})" opacity="${Math.min(1,fm)}"><rect width="600" height="110" rx="30" fill="#2e3a5c"/>
+      <text x="30" y="70" font-family="CMB" font-size="38" fill="#fff">¿Pitágoras pa’ qué sirve?</text></g>`;}
+    // your reply: the video card + paper plane
+    const rp=oback(seg(o,81.9,82.3),1.6);
+    if(rp>0.01){const rx=X+Wd-40-470,ry=Y+330;s+=`<g transform="translate(${rx+470},${ry}) scale(${rp}) translate(-470,0)" opacity="${Math.min(1,rp)}">
+      <rect width="470" height="330" rx="30" fill="#ffd200"/><rect x="18" y="18" width="434" height="210" rx="20" fill="#18224a"/>
+      <path d="M200 92 L200 154 L254 123 Z" fill="#fff"/>
+      <text x="30" y="282" font-family="CMB" font-size="28" fill="#121a33">¿Sin Pitágoras, sin internet?</text>
+      <text x="440" y="318" text-anchor="end" font-family="CMB" font-size="24" fill="#2b6fd6">✓✓</text></g>`;}
+    // paper plane flies on "mándaselo"
+    const pl=seg(o,76.85,78.1);
+    if(pl>0&&pl<1){const px=lerp(240,980,ioc(pl)),py=lerp(1250,560,ioc(pl))-60*Math.sin(Math.PI*pl);
+      s+=`<g transform="translate(${px},${py}) rotate(-30)" opacity="${Math.sin(Math.PI*pl)}"><path d="M-44 0 L44 -26 L10 30 L0 8 Z" fill="#ffd200" stroke="#121a33" stroke-width="4" stroke-linejoin="round"/></g>`;}
   }
   $('g').innerHTML=s;
 }

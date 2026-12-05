@@ -1,5 +1,5 @@
 import numpy as np, wave
-SR=48000; DUR=67.0; N=int(SR*DUR)
+SR=48000; DUR=72.5; N=int(SR*DUR)
 rng=np.random.default_rng(7)
 sfx=np.zeros(N); mus=np.zeros(N)
 def env(n,a=0.005,r=0.2):
@@ -74,7 +74,7 @@ O+=[(39.3+i*0.55,blip(1000+i*150),0.35) for i in range(4)]+[(42.9,pop(650),0.3),
  (47.4,whoosh(0.5),0.4*W),(48.6,rise(1.0,300,1500),0.3)]
 O+=[(52.4+i*0.04,tick(2400+(i%4)*200),0.1) for i in range(25)]
 O+=[(54.55,whoosh(0.5),0.4*W),(57.8,pop(500),0.3),(62.9,pop(700),0.35),(67.13,success(),0.45),(67.2,whoosh(0.5),0.3*W),
- (69.6,blip(1400),0.4),(72.7,pop(600),0.35),(73.9,pop(700),0.35),(74.8,pop(800),0.4),(76.35,chime_glow(),0.35)]
+ (69.6,blip(1400),0.4),(72.7,pop(600),0.35),(73.9,pop(700),0.35),(74.8,pop(800),0.4),(76.85,whoosh(0.6),0.3*W),(79.35,pop(650),0.3),(81.9,pop(800),0.35),(82.35,tick(2400),0.3),(82.6,chime_glow(),0.35)]
 for t0,x,g in O: add(sfx,t0/S,x,g)
 # --- music: soft pluck arpeggios, 104 bpm ---
 def pluck(f,d=0.9):
