@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pitágoras e internet</title>
+<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css">
+<style>
+@font-face{font-family:CMB;src:url(node_modules/katex/dist/fonts/KaTeX_Main-Bold.woff2)}
+@font-face{font-family:CM;src:url(node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2)}
+@font-face{font-family:Garamond;font-weight:500;src:url(node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-normal.woff2)}
+@font-face{font-family:Garamond;font-weight:500;font-style:italic;src:url(node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-italic.woff2)}
+:root{--blue:#4da3ff;--pink:#ff6fae;--yellow:#ffd200;--green:#34b44a;--grey:#7f8aa6}
+html,body{margin:0;background:#0f1530;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:CMB,serif;color:#fff;
+  background:radial-gradient(ellipse 80% 60% at 50% 45%,#243566 0%,#18224a 55%,#0d1330 100%)}
+.layer{position:absolute;inset:0;pointer-events:none}
+.abs{position:absolute;opacity:0}
+#wm{position:absolute;left:50px;top:192px;font-family:Garamond;font-weight:500;font-size:72px;line-height:1;opacity:.62;z-index:100;letter-spacing:-1px;white-space:nowrap}
+#wm .w{color:#fff}#wm .e{color:#34b44a;font-style:italic}#wm .a{color:#ffd200;font-style:italic}
+.title{left:60px;right:60px;top:350px;text-align:center;font-size:62px;line-height:1.15}
+.title .y{color:var(--yellow)}
+.sub{left:60px;right:60px;top:432px;text-align:center;font-family:CM;font-size:32px;color:#9aa6c4}
+#cap{position:absolute;left:0;right:0;top:1452px;text-align:center}
+#cap .pill{display:inline-block;background:rgba(10,16,38,.88);border-radius:46px;padding:16px 34px;font-size:56px;line-height:1.15;max-width:900px}
+#cap .w{color:#fff}#cap .c{color:var(--yellow)}#cap .u{color:var(--grey)}
+.formula{left:30px;right:30px;text-align:center;font-size:54px}
+.formula .katex{font-size:1em}
+.box{display:inline-block;border:5px solid var(--yellow);border-radius:26px;padding:12px 28px;background:rgba(10,16,38,.55)}
+.boxp{display:inline-block;border:5px solid var(--pink);border-radius:26px;padding:14px 28px;background:rgba(10,16,38,.55)}
+.lbl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center}
+.lbl .katex{font-size:1em}
+.tag{position:absolute;transform:translate(-50%,-50%) rotate(-6deg);font-size:80px;color:#ffd200;border:10px solid #ffd200;border-radius:24px;padding:10px 30px;background:rgba(10,16,38,.8);white-space:nowrap}
+.bubble{left:100px;right:100px;top:1345px;text-align:center}
+.bubble span{display:inline-block;background:#f2f4f8;color:#121a33;border-radius:26px;padding:18px 30px;font-size:34px;white-space:nowrap;position:relative}
+.bubble span:after{content:"";position:absolute;left:40px;bottom:-26px;border:14px solid transparent;border-top:18px solid #f2f4f8;border-left:18px solid #f2f4f8}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg class="layer" id="bg" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+  <svg class="layer" id="draw" width="1080" height="1920" viewBox="0 0 1080 1920">
+    <defs><filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1920"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <g id="g"></g>
+  </svg>
+  <div class="layer" id="labels"></div>
+  <div class="layer" id="ui">
+    <div class="abs title" id="title"></div>
+    <div class="abs sub" id="sub"></div>
+    <div class="abs tag" id="tag" style="left:540px;top:1250px">Exagerado…</div>
+    <div id="forms"></div>
+    <div class="abs bubble" id="bub"><span>Escribe tu respuesta en los comentarios</span></div>
+    <div id="cap"></div>
+  </div>
+  <div id="wm"><span class="w">L</span><span class="e">e</span><span class="w">M</span><span class="a">a</span></div>
+</div>
+<script src="node_modules/katex/dist/katex.min.js"></script>
+<script src="words.js"></script>
+<script>
+const SP=1.15;
+const clamp01=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,t)=>a+(b-a)*t,seg=(t,a,b)=>clamp01((t-a)/(b-a));
+const ioc=x=>{x=clamp01(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const oback=(x,s=1.8)=>{x=clamp01(x);const c=s+1;return 1+c*Math.pow(x-1,3)+s*Math.pow(x-1,2)};
+const pulse=(t,a,b,fi=.25,fo=.25)=>Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));
+const $=id=>document.getElementById(id);const K=s=>katex.renderToString(s,{throwOnError:false});
+
+let seed=13;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const BG=[...Array(26)].map(()=>({x:rnd()*1080,y:rnd()*1920,s:90+rnd()*130,ch:['a²','b²','c²','√','0','1','01','10','△'][Math.floor(rnd()*9)],v:6+rnd()*10,r:-12+rnd()*24}));
+function drawBG(t){let s='<defs><linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".035"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>';
+  for(let i=0;i<4;i++){const x=((i*330+t*14)%1500)-300;s+=`<polygon points="${x},0 ${x+170},0 ${x-430},1920 ${x-600},1920" fill="url(#st)"/>`;}
+  BG.forEach(b=>{const y=((b.y-t*b.v)%2100+2100)%2100-100;s+=`<text x="${b.x}" y="${y}" font-family="CMB" font-size="${b.s}" fill="#fff" opacity="0.045" transform="rotate(${b.r} ${b.x} ${y})">${b.ch}</text>`;});
+  $('bg').innerHTML=s;}
+const WD=WORDS.map(([w,a,b])=>({w,a,b}));
+const chunks=[];{let cur=[];WD.forEach((x,i)=>{cur.push(i);if(/[.,:;?!…»]$/.test(x.w)||cur.length>=4){chunks.push(cur);cur=[];}});if(cur.length)chunks.push(cur);}
+function drawCap(o){let ci=-1;for(let k=0;k<chunks.length;k++){if(WD[chunks[k][0]].a-0.12<=o)ci=k;}
+  const el=$('cap');if(ci<0){el.innerHTML='';return;}
+  const ch=chunks[ci];const last=WD[ch[ch.length-1]];const next=chunks[ci+1];
+  if(o>last.b+1.0&&(!next||o<WD[next[0]].a-0.12)){el.innerHTML='';return;}
+  el.innerHTML=`<span class="pill">${ch.map(i=>{const x=WD[i];const cls=o<x.a?'u':(o<=x.b+0.05?'c':'w');return `<span class="${cls}">${x.w}</span>`;}).join(' ')}</span>`;}
+
+const T=(x,y,txt,{size=48,fill='#fff',anchor='middle',op=1,font='CMB'}={})=>op>0.01?`<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${font}" font-size="${size}" fill="${fill}" opacity="${op}">${txt}</text>`:'';
+const Ln=(x1,y1,x2,y2,c,w,op=1,extra='')=>op>0.01?`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${op}" ${extra}/>`:'';
+const Dot=(x,y,r,c,op=1,extra='')=>op>0.01?`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" opacity="${op}" ${extra}/>`:'';
+const L={};function lab(id,x,y,tex,op,col='#fff',size=48){let d=L[id];if(!d){d=document.createElement('div');d.className='lbl';$('labels').appendChild(d);L[id]=d;}
+  if(d.dataset.k!==tex){d.innerHTML=K(tex);d.dataset.k=tex;}d.style.left=x+'px';d.style.top=y+'px';d.style.opacity=op;d.style.color=col;d.style.fontSize=size+'px';}
+const F={};function form(id,top,tex,op,{size=54,cls='box'}={}){let d=F[id];if(!d){d=document.createElement('div');d.className='abs formula';$('forms').appendChild(d);F[id]=d;}
+  const key=tex+cls;if(d.dataset.k!==key){d.innerHTML=cls?`<span class="${cls}">${K(tex)}</span>`:K(tex);d.dataset.k=key;}d.style.top=top+'px';d.style.opacity=op;d.style.fontSize=size+'px';d.style.transform=`scale(${0.92+0.08*ioc(op)})`;}
+function wifi(x,y,s,op,c='#ffd200'){if(op<=0.01)return '';let r='';for(let i=1;i<=3;i++)r+=`<path d="M${x-s*i*0.7} ${y-s*i*0.7} A${s*i} ${s*i} 0 0 1 ${x+s*i*0.7} ${y-s*i*0.7}" fill="none" stroke="${c}" stroke-width="${s*0.28}" stroke-linecap="round" opacity="${op*(i<=3?1:0)}"/>`;return r+Dot(x,y-s*0.05,s*0.22,c,op);}
+
+/* constellation geometry */
+const CX=540,CY=880;let U=110,VX=0,VY=0;const P=(x,y)=>[CX+(x-VX)*U,CY-(y-VY)*U];
+const LV=[-3,-1,1,3],GR={'-3':'00','-1':'01','1':'11','3':'10'};
+const RX=[1.7,0.6]; // received point in the demo
+const TITLES=[[0,4.55,'Un <span class="y">triángulo</span> de 2500 años'],[4.55,11.7,'¿Sin Pitágoras, sin <span class="y">internet</span>?'],
+ [11.7,19.35,'Tu WiFi manda <span class="y">ondas</span>'],[19.35,22.6,'Cada onda = un <span class="y">punto</span>'],[22.6,29.15,'La <span class="y">constelación</span>'],
+ [29.15,36.05,'El <span class="y">ruido</span>'],[36.05,47.4,'Pitágoras al <span class="y">rescate</span>'],[47.4,54.55,'WiFi 6: <span class="y">1024</span> puntos'],
+ [54.55,67.15,'¿Sin Pitágoras, sin <span class="y">internet</span>?'],[67.15,99,'Ahora <span class="y">tú</span>']];
+const SUBS=[[22.6,29.15,'16 puntos · 4 bits cada uno (16-QAM)'],[47.4,54.55,'1024-QAM · 10 bits por punto']];
+const END=77.0;window.DURATION=END/SP;
+
+function grid(op,{bits=0,dimAll=0,hi=null,n=4}={}){let s='';if(op<=0.01)return s;
+  const [ox,oy]=P(0,0);s+=Ln(0,oy,1080,oy,'#9aa6c4',3,op*0.6)+Ln(ox,1300,ox,520,'#9aa6c4',3,op*0.6);
+  s+=T(1040,oy+44,'cos',{size:32,fill:'#4da3ff',op,font:'CM',anchor:'end'})+T(ox-16,560,'sen',{size:32,fill:'#ff6fae',op,font:'CM',anchor:'end'});
+  LV.forEach(x=>LV.forEach(y=>{const [px,py]=P(x,y);if(py<520||py>1300)return;const isH=hi&&hi[0]===x&&hi[1]===y;s+=Dot(px,py,isH?17:13,isH?'#ffd200':'#fff',op*(1-dimAll*0.6),isH?'filter="url(#glow)"':'');
+    if(bits>0.01&&px>-50&&px<1130) s+=T(px,py+44,GR[x]+GR[y],{size:26,fill:isH?'#ffd200':'#cfd6ea',op:op*bits*(isH?1:0.75),font:'CM'});}));
+  return s;}
+
+function renderAt(t){const o=t*SP;U=110;VX=0;VY=0;drawBG(t);drawCap(o);
+  Object.values(L).forEach(d=>d.style.opacity=0);Object.values(F).forEach(d=>d.style.opacity=0);$('tag').style.opacity=0;$('bub').style.opacity=0;
+  {let cur=null;TITLES.forEach(T_=>{if(o>=T_[0]&&o<T_[1])cur=T_;});const el=$('title');
+   if(cur){el.innerHTML=cur[2];const a=seg(o,cur[0],cur[0]+0.35),b=1-seg(o,cur[1]-0.3,cur[1]);el.style.opacity=Math.min(a,b);el.style.transform=`translateY(${(1-ioc(a))*20}px)`;}
+   let sc=null;SUBS.forEach(T_=>{if(o>=T_[0]&&o<T_[1])sc=T_;});const se=$('sub');if(sc){se.textContent=sc[2];se.style.opacity=Math.min(seg(o,sc[0]+0.2,sc[0]+0.6),1-seg(o,sc[1]-0.3,sc[1]));}else se.style.opacity=0;}
+  let s='';
+  /* S1-S2: triangle with squares + wifi */
+  if(o<11.7){const fo=1-seg(o,11.3,11.7);
+    const A=[400,1020],B=[580,1020],C=[400,780]; // legs 180 (b) and 240 (a), hyp 300
+    const d=seg(o,0.2,1.4);
+    s+=`<polygon points="${A} ${B} ${C}" fill="#ffffff" fill-opacity=".08" stroke="#fff" stroke-width="7" stroke-dasharray="${720*d} 800" opacity="${fo}"/>`;
+    const sq=(pts,col,a)=>a>0.01?`<polygon points="${pts.map(p=>p.join(',')).join(' ')}" fill="${col}" fill-opacity=".22" stroke="${col}" stroke-width="5" opacity="${a*fo}"/>`:'';
+    s+=sq([A,B,[580,1200],[400,1200]],'#4da3ff',seg(o,1.6,2.1));
+    s+=sq([A,C,[160,780],[160,1020]],'#ff6fae',seg(o,2.0,2.5));
+    s+=sq([B,C,[640,600],[820,840]],'#ffd200',seg(o,2.4,2.9));
+    s+=T(490,1130,'b²',{size:56,fill:'#4da3ff',op:seg(o,1.8,2.2)*fo})+T(280,920,'a²',{size:56,fill:'#ff6fae',op:seg(o,2.2,2.6)*fo})+T(615,745,'c²',{size:56,fill:'#ffd200',op:seg(o,2.6,3.0)*fo});
+    s+=wifi(C[0],C[1]-40,70,seg(o,3.4,4.0)*fo);
+    // scene 2 overlay: question & stamp
+    const ex=seg(o,9.1,9.4);$('tag').style.opacity=ex*fo;$('tag').style.transform=`translate(-50%,-50%) rotate(-6deg) scale(${lerp(2.2,1,ioc(ex))})`;
+    lab('pero',540,1340,'\\text{…pero}',seg(o,10.3,10.6)*fo,'#fff',56);
+  }
+  /* S3: wave with two knobs */
+  else if(o<19.35){const a=seg(o,11.8,12.2)*(1-seg(o,19.0,19.35));
+    const bitsOp=pulse(o,12.0,15.0,0.3,0.4);s+=T(540,760,'0 1 1 0 1 0 0 1',{size:80,fill:'#cfd6ea',op:bitsOp*a});
+    if(o>13.4){const c=seg(o,13.4,13.7)*bitsOp*a;s+=Ln(230,710,850,780,'#ff5f5f',10,c);}
+    const w=seg(o,14.8,15.3)*a;const A_=lerp(1,0.4,ioc(seg(o,17.4,18.2))),B_=lerp(0.2,0.9,ioc(seg(o,18.3,19.0)));
+    let d='';for(let i=0;i<=200;i++){const x=110+i*4.3;const ph=i/200*Math.PI*2*4-o*2;const y=860-90*(A_*Math.cos(ph)+B_*Math.sin(ph));d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);}
+    s+=`<path d="${d}" stroke="#ffd200" stroke-width="7" fill="none" filter="url(#glow)" opacity="${w}"/>`;
+    // knobs (sliders)
+    const kn=(y,val,col,name,op)=>op>0.01?Ln(260,y,820,y,'#9aa6c4',8,op)+Dot(lerp(260,820,(val+1)/2),y,26,col,op)+T(220,y+16,name,{size:40,fill:col,anchor:'end',op,font:'CMB'}):'';
+    s+=kn(1100,A_,'#4da3ff','cos',seg(o,16.2,16.6)*a)+kn(1220,B_,'#ff6fae','sen',seg(o,16.8,17.2)*a);
+  }
+  /* S4-S8: constellation scenes */
+  else if(o<54.55){const a=seg(o,19.4,19.8);
+    {const z=ioc(seg(o,36.3,37.6))*(1-ioc(seg(o,46.9,47.5)));U=lerp(110,210,z);VX=lerp(0,2,z);VY=lerp(0,0,z);}
+    const fo=1-seg(o,54.2,54.55);
+    if(o<22.6){ // a point from knobs
+      s+=Ln(CX-4*U,CY,CX+4*U,CY,'#9aa6c4',3,a*0.6)+Ln(CX,CY+4*U,CX,CY-4*U,'#9aa6c4',3,a*0.6);
+      const x=lerp(0.4,2.2,ioc(seg(o,19.8,21.3))),y=lerp(0.9,1.5,ioc(seg(o,19.8,21.3)));const [px,py]=P(x,y);
+      s+=Ln(px,py,px,CY,'#4da3ff',4,a,'stroke-dasharray="10 8"')+Ln(px,py,CX,py,'#ff6fae',4,a,'stroke-dasharray="10 8"');
+      s+=Dot(px,py,18,'#ffd200',a,'filter="url(#glow)"');s+=T(px+30,py-24,'(cos, sen)',{size:34,fill:'#cfd6ea',anchor:'start',font:'CM',op:a});
+    } else if(o<47.4){
+      const gIn=seg(o,23.8,24.6);
+      const hiP=(o>27.9&&o<29.15)?[3,-1]:(o>45.9?[1,1]:null);
+      s+=grid(gIn*fo,{bits:seg(o,27.2,27.6)*(1-seg(o,29.0,29.2))+seg(o,46.0,46.4),hi:hiP,dimAll:o>36?0.3:0});
+      if(o>27.9&&o<29.15){const [hx,hy]=P(3,-1);lab('b4',hx,hy-60,'1001',seg(o,28.0,28.3),'#ffd200',44);}
+      // noise: sent point travels from router, lands displaced
+      if(o>29.2){const [sx,sy]=P(1,1),[rx,ry]=P(RX[0],RX[1]);const tr=ioc(seg(o,29.6,33.4));
+        const rtr=[150,620];
+        // path with bounces
+        const pts=[rtr,[960,700],[180,1150],[rx,ry]];const segi=Math.min(2,Math.floor(tr*3)),u=tr*3-segi;
+        const cur=[lerp(pts[segi][0],pts[segi+1][0],u),lerp(pts[segi][1],pts[segi+1][1],u)];
+        s+=wifi(rtr[0],rtr[1]+30,34,seg(o,29.3,29.6)*(1-seg(o,36.0,36.4)),'#cfd6ea');
+        let pd=`M${pts[0][0]} ${pts[0][1]}`;for(let k=1;k<=segi;k++)pd+=` L${pts[k][0]} ${pts[k][1]}`;pd+=` L${cur[0]} ${cur[1]}`;
+        s+=`<path d="${pd}" stroke="#ffd200" stroke-width="4" fill="none" stroke-dasharray="12 10" opacity="${0.7*(1-seg(o,34.5,35.2))}"/>`;
+        s+=Dot(cur[0],cur[1],16,'#ff6fae',1,'filter="url(#glow)"');
+        if(o>35.2){const c=seg(o,35.2,35.6);s+=`<circle cx="${sx}" cy="${sy}" r="${Math.hypot(rx-sx,ry-sy)}" fill="none" stroke="#ff6fae" stroke-width="3" stroke-dasharray="8 8" opacity="${c*(1-seg(o,38.8,39.2))}"/>`;}
+        // Pythagoras triangles to candidates
+        const cands=[[1,1],[3,1],[1,-1],[3,-1]];
+        cands.forEach((c,i)=>{const t0=39.3+i*0.55;const op=seg(o,t0,t0+0.35)*(1-seg(o,46.9,47.3));if(op<=0.01)return;const [cx,cy]=P(c[0],c[1]);
+          const win=i===0&&o>45.9;const col=win?'#ffd200':'#cfd6ea';
+          s+=Ln(rx,ry,cx,ry,'#4da3ff',4,op*0.9)+Ln(cx,ry,cx,cy,'#ff6fae',4,op*0.9)+Ln(rx,ry,cx,cy,col,win?8:4,op,win?'filter="url(#glow)"':'');
+          const dist=Math.hypot(RX[0]-c[0],RX[1]-c[1]);lab('d'+i,i===0?(rx+cx)/2+20:(rx+cx)/2+(c[0]>RX[0]?40:-48),i===0?(ry+cy)/2-62:(ry+cy)/2+(c[1]>RX[1]?-34:34),dist.toFixed(2),op,col,win?48:40);});
+        lab('win',CX,CY+390,'\\text{gana: } 1111',seg(o,46.1,46.5)*(1-seg(o,46.9,47.3)),'#ffd200',44);
+      }
+      form('dist',1300,'d=\\sqrt{(\\Delta x)^2+(\\Delta y)^2}',pulse(o,42.9,47.4,0.3,0.3));
+    } else { // 1024-QAM
+      const m=seg(o,48.6,49.6);let n=32;let ss='';
+      for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=CX+(i-(n-1)/2)*20,y=CY+(j-(n-1)/2)*20;const fl=((i*7+j*13+Math.floor(o*12))%41===0)?1:0;ss+=`<circle cx="${x}" cy="${y}" r="${fl?6:4}" fill="${fl?'#ffd200':'#fff'}" opacity="${m*(fl?1:0.75)}"/>`;}
+      s+=ss+grid(1-m);
+      lab('m',CX,CY+390,'\\text{millones de veces por segundo}',seg(o,52.4,52.8)*fo,'#ffd200',44);
+    }
+  }
+  /* S9: honest close */
+  else if(o<67.15){const a=seg(o,54.6,55.0)*(1-seg(o,66.8,67.15));
+    const A=[400,1020],B=[580,1020],C=[400,780];
+    s+=`<polygon points="${A} ${B} ${C}" fill="#ffffff" fill-opacity=".08" stroke="#fff" stroke-width="7" opacity="${a}"/>`;
+    s+=wifi(C[0],C[1]-40,70,a);
+    lab('alt',540,1230,'\\text{¿otra forma? quizás}',pulse(o,57.8,60.3,0.3,0.3),'#cfd6ea',44);
+    form('pyt',1220,'a^2+b^2=c^2',seg(o,62.9,63.4)*(1-seg(o,66.8,67.15)),{size:80});
+  }
+  /* S10: challenge */
+  else {const a=seg(o,67.2,67.6);
+    s+=Ln(CX-4*U,CY,CX+4*U,CY,'#9aa6c4',3,a*0.6)+Ln(CX,CY+4*U,CX,CY-4*U,'#9aa6c4',3,a*0.6);
+    for(let k=1;k<=3;k++){s+=T(CX+k*U,CY+40,k,{size:30,fill:'#9aa6c4',op:a,font:'CM'})+T(CX-22,CY-k*U+10,k,{size:30,fill:'#9aa6c4',op:a,font:'CM',anchor:'end'});}
+    const [ax,ay]=P(1,3),[bx,by]=P(3,1),[rx,ry]=P(2,2.5);
+    s+=Dot(ax,ay,16,'#fff',seg(o,72.7,73.1))+T(ax-24,ay-26,'(1, 3)',{size:36,anchor:'end',op:seg(o,72.7,73.1)});
+    s+=Dot(bx,by,16,'#fff',seg(o,73.9,74.3))+T(bx+26,by+12,'(3, 1)',{size:36,anchor:'start',op:seg(o,73.9,74.3)});
+    s+=Dot(rx,ry,16,'#ff6fae',seg(o,69.6,70.0),'filter="url(#glow)"')+T(rx+26,ry-20,'(2, 2.5)',{size:36,fill:'#ff6fae',anchor:'start',op:seg(o,70.6,71.0)});
+    form('ch',1215,'\\text{¿Te mandaron }(1,3)\\text{ o }(3,1)\\text{?}',seg(o,71.5,71.9),{size:48,cls:'boxp'});
+    $('bub').style.opacity=seg(o,74.8,75.2);$('bub').style.transform=`scale(${oback(seg(o,74.8,75.3),1.6)})`;
+  }
+  $('g').innerHTML=s;
+}
+window.renderAt=renderAt;
+window.frame=t=>new Promise(r=>{renderAt(t);requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)));});
+document.fonts.ready.then(()=>setTimeout(()=>{renderAt(0);window.READY=true;},300));
+</script>
+</body>
+</html>
