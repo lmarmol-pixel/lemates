@@ -1,10 +1,10 @@
-"""Transcribe a video with ElevenLabs Scribe.
+"""Transcribe a video locally with faster-whisper (Scribe-compatible JSON).
 
-Extracts mono 16kHz audio via ffmpeg, uploads to Scribe with verbatim +
-diarize + audio events + word-level timestamps, writes the full response
+Extracts mono 16kHz audio via ffmpeg, runs Whisper locally with word-level
+timestamps (no diarization / audio events), writes a Scribe-shaped JSON
 to <edit_dir>/transcripts/<video_stem>.json.
 
-Cached: if the output file already exists, the upload is skipped.
+Cached: if the output file already exists, transcription is skipped.
 
 Usage:
     python helpers/transcribe.py <video_path>
@@ -27,26 +27,29 @@ import time
 import wave
 from pathlib import Path
 
-import requests
+import threading
 
 
-SCRIBE_URL = "https://api.elevenlabs.io/v1/speech-to-text"
+# Local transcription with faster-whisper (no API key, no per-use cost).
+# Model: env VIDEO_USE_WHISPER_MODEL (default "small"; "medium" is more accurate, slower).
+WHISPER_MODEL = os.environ.get("VIDEO_USE_WHISPER_MODEL", "small")
+_model = None
+_model_lock = threading.Lock()
+_run_lock = threading.Lock()  # one transcription at a time: CPU-bound, threads only oversubscribe
 
 
 def load_api_key() -> str:
-    for candidate in [Path(__file__).resolve().parent.parent / ".env", Path(".env")]:
-        if candidate.exists():
-            for line in candidate.read_text().splitlines():
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                k, v = line.split("=", 1)
-                if k.strip() == "ELEVENLABS_API_KEY":
-                    return v.strip().strip('"').strip("'")
-    v = os.environ.get("ELEVENLABS_API_KEY", "")
-    if not v:
-        sys.exit("ELEVENLABS_API_KEY not found in .env or environment")
-    return v
+    """Kept for interface compatibility; local Whisper needs no key."""
+    return ""
+
+
+def _get_model():
+    global _model
+    with _model_lock:
+        if _model is None:
+            from faster_whisper import WhisperModel
+            _model = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8")
+        return _model
 
 
 def count_audio_tracks(video_path: Path) -> int:
@@ -83,34 +86,55 @@ def extract_audio(video_path: Path, dest: Path, audio_track: int = 0) -> None:
 
 def call_scribe(
     audio_path: Path,
-    api_key: str,
+    api_key: str = "",
     language: str | None = None,
     num_speakers: int | None = None,
 ) -> dict:
-    data: dict[str, str] = {
-        "model_id": "scribe_v1",
-        "diarize": "true",
-        "tag_audio_events": "true",
-        "timestamps_granularity": "word",
-    }
-    if language:
-        data["language_code"] = language
-    if num_speakers:
-        data["num_speakers"] = str(num_speakers)
+    """Transcribe locally with faster-whisper; return a Scribe-shaped dict.
 
-    with open(audio_path, "rb") as f:
-        resp = requests.post(
-            SCRIBE_URL,
-            headers={"xi-api-key": api_key},
-            files={"file": (audio_path.name, f, "audio/wav")},
-            data=data,
-            timeout=1800,
+    Output keeps the Scribe schema the other helpers read: `words` is a list of
+    {text, start, end, type: word|spacing, speaker_id}. Whisper has no
+    diarization or audio-event tagging, so every word is speaker_0 and no
+    audio_event entries are produced. num_speakers is accepted and ignored.
+    """
+    model = _get_model()
+    with _run_lock:
+        # Decode the 16 kHz mono PCM wav ourselves: avoids faster-whisper's PyAV
+        # path, which breaks across av versions.
+        import numpy as np
+        with wave.open(str(audio_path), "rb") as w:
+            pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+        audio = pcm.astype(np.float32) / 32768.0
+        segments, info = model.transcribe(
+            audio,
+            language=language,
+            word_timestamps=True,
+            vad_filter=False,          # keep pauses: they are cut candidates
+            condition_on_previous_text=False,
+            # Nudge Whisper to keep disfluencies instead of normalizing them away.
+            initial_prompt="Umm, eh, este... bueno, o sea, uh, mmm, like, you know.",
         )
-
-    if resp.status_code != 200:
-        raise RuntimeError(f"Scribe returned {resp.status_code}: {resp.text[:500]}")
-
-    return resp.json()
+        words: list[dict] = []
+        texts: list[str] = []
+        prev_end = None
+        for seg in segments:
+            texts.append(seg.text.strip())
+            for w in seg.words or []:
+                if prev_end is not None and w.start > prev_end:
+                    words.append({"text": " ", "start": round(prev_end, 3),
+                                  "end": round(w.start, 3), "type": "spacing",
+                                  "speaker_id": "speaker_0"})
+                words.append({"text": w.word.strip(), "start": round(w.start, 3),
+                              "end": round(w.end, 3), "type": "word",
+                              "speaker_id": "speaker_0", "logprob": round(w.probability, 4)})
+                prev_end = w.end
+    return {
+        "language_code": info.language,
+        "language_probability": round(info.language_probability, 4),
+        "text": " ".join(texts),
+        "words": words,
+        "engine": f"faster-whisper:{WHISPER_MODEL}",
+    }
 
 
 def transcript_path(edit_dir: Path, video: Path, audio_track: int = 0) -> Path:
@@ -160,13 +184,12 @@ def transcribe_one(
         audio = Path(tmp) / f"{video.stem}.wav"
         extract_audio(video, audio, audio_track)
 
-        # Uploading silence costs the same as uploading speech and returns
-        # nothing, so catch the wrong-track case before paying for it.
+        # Silence returns nothing; catch the wrong-track case early.
         peak = peak_dbfs(audio)
         if peak < -60.0:
             raise RuntimeError(
                 f"track {audio_track + 1} of {video.name} is silent "
-                f"(peak {peak:.1f} dBFS) - not uploading. "
+                f"(peak {peak:.1f} dBFS) - not transcribing. "
                 + (f"The file has {n_tracks} audio tracks; try --audio-track "
                    + " or ".join(str(i) for i in range(n_tracks) if i != audio_track) + "."
                    if n_tracks > 1 else "Check the source audio.")
@@ -174,7 +197,7 @@ def transcribe_one(
 
         size_mb = audio.stat().st_size / (1024 * 1024)
         if verbose:
-            print(f"  uploading {video.stem}.wav ({size_mb:.1f} MB)", flush=True)
+            print(f"  transcribing {video.stem}.wav ({size_mb:.1f} MB)", flush=True)
         payload = call_scribe(audio, api_key, language, num_speakers)
 
     out_path.write_text(json.dumps(payload, indent=2))
@@ -190,7 +213,7 @@ def transcribe_one(
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Transcribe a video with ElevenLabs Scribe")
+    ap = argparse.ArgumentParser(description="Transcribe a video locally with faster-whisper")
     ap.add_argument("video", type=Path, help="Path to video file")
     ap.add_argument(
         "--edit-dir",
