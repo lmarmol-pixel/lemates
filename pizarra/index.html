@@ -301,7 +301,7 @@ dialog::backdrop{background:rgba(15,21,52,.35)}
       <kbd>K</kbd><span>Puntero láser para señalar mientras explicas (no deja marca)</span>
       <kbd>Ctrl + Z</kbd><span>Deshacer · <kbd>Ctrl + Y</kbd> rehacer</span>
       <kbd>Supr</kbd><span>Eliminar lo seleccionado · <kbd>Ctrl + D</kbd> duplicar · <kbd>Ctrl + A</kbd> seleccionar todo</span>
-      <kbd>Ctrl + rueda</kbd><span>Acercar o alejar (en tableta: pellizca con dos dedos). La rueda sola desplaza.</span>
+      <kbd>Rueda</kbd><span>Acercar o alejar hacia donde está el cursor (en tableta: pellizca con dos dedos). Para moverte: barra espaciadora + arrastrar, la mano, o <kbd>Shift</kbd> + rueda.</span>
       <kbd>0</kbd><span>Zoom al 100 % · <kbd>1</kbd> ver todo · <kbd>+</kbd> <kbd>−</kbd> acercar y alejar</span>
       <kbd>AvPág</kbd><span>Página siguiente · <kbd>RePág</kbd> anterior</span>
       <kbd>Ctrl + V</kbd><span>Pegar una imagen copiada (también puedes arrastrarla a la pizarra)</span>
@@ -745,8 +745,11 @@ cv.addEventListener('dblclick',e=>{
   if(S.tool!=='select')return;const p=localXY(e),w=toWorld(p.x,p.y);const o=topHit(w.x,w.y,6/pg().cam.z);
   if(o&&o.type==='text'){S.sel.clear();openText(o)}else if(o&&o.type==='tex'){S.sel.clear();openFormula(o)}else if(o&&o.type==='plot'){S.sel.clear();openPlot()}});
 cv.addEventListener('wheel',e=>{e.preventDefault();const p=localXY(e);const c=pg().cam;
-  if(e.ctrlKey||e.metaKey){zoomAt(p.x,p.y,c.z*Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0022)))}
-  else{const k=e.deltaMode?30:1;let dx=e.deltaX*k,dy=e.deltaY*k;if(e.shiftKey&&!dx){dx=dy;dy=0}c.ox-=dx;c.oy-=dy;requestRender();save()}
+  // rueda del ratón: acercar o alejar hacia donde apunta el cursor.
+  // Shift + rueda, o deslizar de lado en el panel táctil, mueve la pizarra.
+  if(e.shiftKey||(Math.abs(e.deltaX)>Math.abs(e.deltaY)&&!e.ctrlKey)){const k=e.deltaMode?30:1;if(e.shiftKey)c.ox-=(e.deltaX||e.deltaY)*k;else{c.ox-=e.deltaX*k;c.oy-=e.deltaY*k}requestRender();save();return}
+  const dy=clamp(e.deltaY*(e.deltaMode?33:1),-120,120);
+  zoomAt(p.x,p.y,c.z*Math.exp(-dy*(e.ctrlKey?0.01:0.0015)))
 },{passive:false});
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
 
