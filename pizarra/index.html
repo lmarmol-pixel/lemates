@@ -160,7 +160,7 @@ dialog::backdrop{background:rgba(15,21,52,.35)}
     <symbol id="i-tri" viewBox="0 0 24 24"><path d="M12 4.5L20.5 19h-17z"/></symbol>
     <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/></symbol>
     <symbol id="i-formula" viewBox="0 0 24 24"><path d="M2.5 13.5h3l3.5 6.5L14 4h7.5"/><path d="M14.5 10l5 6M19.5 10l-5 6"/></symbol>
-    <symbol id="i-laser" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+    <symbol id="i-laser" viewBox="0 0 24 24"><path d="M4.5 19.5l8-8" stroke-width="3.2"/><path d="M4.5 19.5l8-8" stroke="#fff" stroke-width="1" opacity=".5"/><circle cx="16.5" cy="7.5" r="2.6" fill="#ff2a2a" stroke="#ff2a2a"/><path d="M16.5 2.5v1.3M21.5 7.5h-1.3M20 4l-.9.9M13 4l.9.9M20 11l-.9-.9" stroke="#ff2a2a" stroke-width="1.6"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></symbol>
     <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-10 8.5"/></symbol>
@@ -324,10 +324,10 @@ const TEXT_SIZES=[22,32,48];
 const TEX_SIZES=[24,34,50];
 const STORE='lemates-pizarra-v1';
 const TOOLS=[
-  ['select','Seleccionar','V'],['hand','Mano (mover la pizarra)','H'],null,
+  ['select','Seleccionar','V'],['hand','Mano (mover la pizarra)','H'],['laser','Puntero láser: señala sin dejar marca','K'],null,
   ['pen','Lápiz','P'],['hl','Resaltador','M'],['eraser','Borrador','E'],null,
   ['line','Línea','L'],['arrow','Flecha','A'],['rect','Rectángulo','R'],['ellipse','Círculo','C'],['tri','Triángulo','G'],null,
-  ['text','Texto','T'],['formula','Fórmula','F'],['laser','Puntero láser','K']
+  ['text','Texto','T'],['formula','Fórmula','F']
 ];
 const ICON={select:'select',hand:'hand',pen:'pen',hl:'hl',eraser:'eraser',line:'line',arrow:'arrow',rect:'rect',ellipse:'circle',tri:'tri',text:'text',formula:'formula',laser:'laser'};
 const BGS=[['blank','En blanco'],['grid','Cuadrícula'],['dots','Puntos'],['lines','Renglones'],['cartesian','Plano cartesiano']];
@@ -593,10 +593,10 @@ function drawScene(c,page,cam,w,h,scale,ui){
     const x=Math.min(marquee.x1,marquee.x2),y=Math.min(marquee.y1,marquee.y2),mw=Math.abs(marquee.x2-marquee.x1),mh=Math.abs(marquee.y2-marquee.y1);c.fillRect(x,y,mw,mh);c.strokeRect(x,y,mw,mh);c.restore()}
   if(S.tool==='eraser'&&pointerWorld){c.save();c.strokeStyle='#665f54';c.fillStyle='rgba(255,255,255,.6)';c.lineWidth=1.5/z;c.beginPath();c.arc(pointerWorld.x,pointerWorld.y,eraserR()/z,0,Math.PI*2);c.fill();c.stroke();c.restore()}
   // láser
-  const now=performance.now();laser=laser.filter(p=>now-p.t<900);
+  const now=performance.now();laser=laser.filter(p=>now-p.t<1400);
   if(laser.length||(S.tool==='laser'&&pointerWorld)){
     c.save();c.lineCap='round';c.lineJoin='round';c.shadowColor='rgba(229,30,30,.9)';c.shadowBlur=12;
-    for(let i=1;i<laser.length;i++){const a=laser[i-1],b=laser[i];if(b.t-a.t>120)continue;const age=(now-b.t)/900;
+    for(let i=1;i<laser.length;i++){const a=laser[i-1],b=laser[i];if(b.t-a.t>120)continue;const age=(now-b.t)/1400;
       c.globalAlpha=Math.max(0,1-age);c.strokeStyle='#ff2a2a';c.lineWidth=(6*(1-age)+2)/z;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}
     if(S.tool==='laser'&&pointerWorld){c.globalAlpha=1;c.fillStyle='#ff2a2a';c.beginPath();c.arc(pointerWorld.x,pointerWorld.y,6/z,0,Math.PI*2);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(pointerWorld.x,pointerWorld.y,2/z,0,Math.PI*2);c.fill()}
     c.restore();if(laser.length)requestRender()}}
@@ -639,7 +639,8 @@ function updateUI(){
 function setTool(t){
   if(S.tool===t)return;finishText();S.tool=t;if(t!=='select'){S.sel.clear()}pointerWorld=null;updateUI();requestRender();save();
   if(t==='formula')toast('Haz clic en la pizarra donde quieras poner la fórmula');
-  if(t==='text')toast('Haz clic donde quieras escribir');}
+  if(t==='text')toast('Haz clic donde quieras escribir');
+  if(t==='laser')toast('Láser: arrastra para señalar. El rastro se borra solo.');}
 function setColor(col){S.color=col;
   if(S.sel.size){const before=pg().objs.slice();const map=new Map();for(const o of S.sel){if(o.type==='img')continue;const c=clone(o);c.color=col;map.set(o,c)}
     if(map.size){pg().objs=pg().objs.map(o=>map.get(o)||o);S.sel=new Set([...S.sel].map(o=>map.get(o)||o));commit(before)}}
