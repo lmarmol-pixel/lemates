@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Pizarra LeMates</title>
+<meta name="claude:search" content="Pizarra digital para dar clases y tutorías de matemáticas. Se dibuja con lápiz, resaltador y formas, se escriben textos y fórmulas, se grafican funciones en un plano cartesiano y se señala con un puntero láser. Tiene varias páginas, fondos de cuadrícula o renglones y exporta a imagen o PDF. Parecida a una pizarra blanca en línea.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Outfit:wght@400..700&display=swap" rel="stylesheet">
@@ -233,7 +234,7 @@ dialog::backdrop{background:rgba(15,21,52,.35)}
   <button id="fOpen"><svg class="i"><use href="#i-open"/></svg>Abrir una clase guardada</button>
   <hr>
   <button id="fPng"><svg class="i"><use href="#i-png"/></svg>Descargar página como imagen</button>
-  <button id="fPrint"><svg class="i"><use href="#i-print"/></svg>Imprimir o guardar en PDF</button>
+  <button id="fPrint"><svg class="i"><use href="#i-print"/></svg>Descargar todas las páginas en PDF</button>
   <hr>
   <button id="fNew"><svg class="i"><use href="#i-new"/></svg>Empezar una pizarra nueva</button>
 </div>
@@ -273,6 +274,14 @@ dialog::backdrop{background:rgba(15,21,52,.35)}
       <button class="btn" id="plCancel">Cerrar</button>
       <button class="btn gold" id="plOk">Graficar</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="dAsk" style="max-width:min(460px,calc(100vw - 24px))">
+  <div class="dlg">
+    <p id="askMsg" style="font-size:16px;margin:0 0 6px"></p>
+    <input type="text" id="askInput" spellcheck="false" autocomplete="off">
+    <div class="row"><span class="grow"></span><button class="btn" id="askNo">Cancelar</button><button class="btn gold" id="askOk">Sí</button></div>
   </div>
 </dialog>
 
@@ -850,15 +859,28 @@ $('#bFile').onclick=e=>openMenu($('#mFile'),e.currentTarget);
 
 /* ================= archivo ================= */
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-function download(name,url){const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()}
-$('#fSave').onclick=()=>{closeMenus();const name=prompt('Nombre del archivo (por ejemplo, el nombre del alumno):','clase-'+today());if(name===null)return;
-  const blob=new Blob([JSON.stringify(serialize())],{type:'application/json'});const u=URL.createObjectURL(blob);download((name.trim()||'clase-'+today()).replace(/[\\/:*?"<>|]/g,'-')+'.json',u);setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Clase guardada en tu carpeta de descargas')};
+/* guardar archivos: dentro de Claude se usa su permiso de descargas; en tu sitio, una descarga normal */
+const dlCap=(window.claude&&window.claude.use)?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+async function saveFile(name,blob){
+  const dl=await dlCap;
+  if(dl){try{await dl.save({filename:name,data:blob});return true}catch(e){if(e&&e.code==='declined')return false;toast('No se pudo descargar aquí. Abre la pizarra en el navegador.',4000);return false}}
+  const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}
+/* preguntas dentro de la página (en lugar de confirm/prompt) */
+function ask(msg,{ok='Sí, continuar',input=null}={}){return new Promise(res=>{
+  const d=$('#dAsk');$('#askMsg').textContent=msg;const inp=$('#askInput');inp.style.display=input===null?'none':'block';inp.value=input||'';$('#askOk').textContent=ok;
+  const done=v=>{d.close();res(v)};
+  $('#askOk').onclick=()=>done(input===null?true:inp.value);$('#askNo').onclick=()=>done(input===null?false:null);
+  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#askOk').click()}};
+  d.oncancel=e=>{e.preventDefault();done(input===null?false:null)};
+  d.showModal();setTimeout(()=>(input===null?$('#askOk'):inp).focus(),30)})}
+$('#fSave').onclick=async()=>{closeMenus();const name=await ask('Nombre de la clase (por ejemplo, el nombre del alumno):',{ok:'Guardar',input:'clase-'+today()});if(name===null)return;
+  const blob=new Blob([JSON.stringify(serialize())],{type:'application/json'});
+  if(await saveFile((name.trim()||'clase-'+today()).replace(/[\\/:*?"<>|]/g,'-')+'.json',blob))toast('Clase guardada en tu carpeta de descargas')};
 $('#fOpen').onclick=()=>{closeMenus();$('#fileInput').click()};
-$('#fileInput').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd=new FileReader();rd.onload=()=>{
-  try{const d=JSON.parse(rd.result);if(!d||!Array.isArray(d.pages))throw 0;
-    if(!confirm('Se abrirá la clase «'+f.name+'» y reemplazará la pizarra actual. ¿Continuar?'))return;
-    S.pages=d.pages.map(p=>({objs:p.objs||[],bg:p.bg||'blank',cam:p.cam||{ox:W/2,oy:H/2,z:1},undo:[],redo:[]}));S.cur=0;S.sel.clear();save();updateUI();requestRender();toast('Clase abierta')}
-  catch(_){toast('Ese archivo no es una clase de la pizarra')}};rd.readAsText(f)};
+$('#fileInput').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd=new FileReader();rd.onload=async()=>{
+  let d;try{d=JSON.parse(rd.result);if(!d||!Array.isArray(d.pages))throw 0}catch(_){toast('Ese archivo no es una clase de la pizarra');return}
+  if(!await ask('Se abrirá «'+f.name+'» y reemplazará lo que hay ahora en la pizarra.',{ok:'Abrir'}))return;
+  S.pages=d.pages.map(p=>({objs:p.objs||[],bg:p.bg||'blank',cam:p.cam||{ox:W/2,oy:H/2,z:1},undo:[],redo:[]}));S.cur=0;S.sel.clear();save();updateUI();requestRender();toast('Clase abierta')};rd.readAsText(f)};
 function renderPageImage(page,maxSide=2400){
   const b=unionBox(page.objs.filter(o=>o.type!=='plot'));
   let x,y,w,h;
@@ -867,14 +889,17 @@ function renderPageImage(page,maxSide=2400){
   const sc=Math.min(2,maxSide/Math.max(w,h));
   const c=document.createElement('canvas');c.width=Math.ceil(w*sc);c.height=Math.ceil(h*sc);
   drawScene(c.getContext('2d'),page,{ox:-x,oy:-y,z:1},w,h,sc,false);return c}
-$('#fPng').onclick=()=>{closeMenus();const c=renderPageImage(pg());download(`pizarra-pagina-${S.cur+1}-${today()}.png`,c.toDataURL('image/png'))};
-$('#fPrint').onclick=()=>{closeMenus();
-  const imgs=S.pages.map(p=>renderPageImage(p,2000).toDataURL('image/png'));
-  const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(fr);
-  const d=fr.contentDocument;d.open();d.write(`<!DOCTYPE html><html><head><title>Pizarra LeMates ${today()}</title><style>@page{size:landscape;margin:10mm}body{margin:0}div{page-break-after:always;height:180mm;display:flex;align-items:center;justify-content:center}div:last-child{page-break-after:auto}img{max-width:100%;max-height:100%}</style></head><body>${imgs.map(s=>`<div><img src="${s}"></div>`).join('')}</body></html>`);d.close();
-  const go=()=>{fr.contentWindow.focus();fr.contentWindow.print();setTimeout(()=>fr.remove(),1500)};
-  const ims=[...d.images];Promise.all(ims.map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(go,100))};
-$('#fNew').onclick=()=>{closeMenus();if(!confirm('¿Empezar una pizarra nueva? Se borrarán todas las páginas actuales. (Si quieres conservarlas, primero usa «Guardar clase en un archivo».)'))return;
+const toBlob=(c,type,q)=>new Promise(r=>c.toBlob(r,type,q));
+$('#fPng').onclick=async()=>{closeMenus();const c=renderPageImage(pg());saveFile(`pizarra-pagina-${S.cur+1}-${today()}.png`,await toBlob(c,'image/png'))};
+let jspdfP=null;
+function loadJsPDF(){return jspdfP||(jspdfP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='lib/jspdf.umd.min.js';sc.onload=()=>res(window.jspdf.jsPDF);sc.onerror=()=>{jspdfP=null;rej()};document.head.appendChild(sc)}))}
+$('#fPrint').onclick=async()=>{closeMenus();toast('Preparando el PDF…',6000);
+  let JsPDF;try{JsPDF=await loadJsPDF()}catch(_){toast('No se pudo preparar el PDF. Revisa tu conexión a internet.',4000);return}
+  const doc=new JsPDF({orientation:'landscape',unit:'mm',format:'a4'});const PW=297,PH=210,M=10;
+  S.pages.forEach((p,i)=>{if(i)doc.addPage();const c=renderPageImage(p,2000);const k=Math.min((PW-2*M)/c.width,(PH-2*M)/c.height);const w=c.width*k,h=c.height*k;
+    doc.addImage(c.toDataURL('image/jpeg',.92),'JPEG',(PW-w)/2,(PH-h)/2,w,h);doc.setFontSize(9);doc.setTextColor(150);doc.text(`${i+1} / ${S.pages.length}`,PW-M,PH-4,{align:'right'})});
+  if(await saveFile(`pizarra-${today()}.pdf`,doc.output('blob')))toast('PDF listo: '+S.pages.length+(S.pages.length>1?' páginas':' página'))};
+$('#fNew').onclick=async()=>{closeMenus();if(!await ask('¿Empezar una pizarra nueva? Se borrarán todas las páginas actuales. Si quieres conservarlas, primero usa «Guardar clase en un archivo».',{ok:'Empezar de nuevo'}))return;
   S.pages=[newPage()];S.cur=0;S.sel.clear();save();updateUI();requestRender()};
 
 /* ================= páginas ================= */
@@ -882,7 +907,7 @@ function goPage(i){if(i<0||i>=S.pages.length||i===S.cur)return;finishText();S.se
 $('#pPrev').onclick=()=>goPage(S.cur-1);
 $('#pNext').onclick=()=>goPage(S.cur+1);
 $('#pAdd').onclick=()=>{finishText();S.pages.splice(S.cur+1,0,newPage(pg().bg));S.sel.clear();S.cur++;save();updateUI();requestRender();toast('Página nueva')};
-$('#pDel').onclick=()=>{if(pg().objs.length&&!confirm('¿Borrar la página '+(S.cur+1)+' con todo lo que tiene?'))return;
+$('#pDel').onclick=async()=>{if(pg().objs.length&&!await ask('¿Borrar la página '+(S.cur+1)+' con todo lo que tiene?',{ok:'Borrar página'}))return;
   if(S.pages.length===1){S.pages=[newPage(pg().bg)]}else{S.pages.splice(S.cur,1);S.cur=Math.min(S.cur,S.pages.length-1)}S.sel.clear();save();updateUI();requestRender()};
 
 /* ================= barra superior ================= */
@@ -938,7 +963,8 @@ resize();load();
 window.addEventListener('resize',resize);
 updateUI();requestRender();
 if(document.fonts)document.fonts.ready.then(requestRender);
-if(!localStorage.getItem(STORE+'-visto')){localStorage.setItem(STORE+'-visto','1');setTimeout(()=>toast('Bienvenido a tu pizarra. Pulsa ? arriba a la derecha para ver los atajos.',4000),600)}
+let visto=true;try{visto=!!localStorage.getItem(STORE+'-visto');localStorage.setItem(STORE+'-visto','1')}catch(_){}
+if(!visto){setTimeout(()=>toast('Bienvenido a tu pizarra. Pulsa ? arriba a la derecha para ver los atajos.',4000),600)}
 window.__pizarra={S,pg,compileExpr};
 })();
 </script>
