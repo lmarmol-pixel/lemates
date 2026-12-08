@@ -44,8 +44,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 /* lienzo */
 #board{position:fixed;left:0;top:56px;width:100vw;height:calc(100vh - 56px);touch-action:none;display:block;cursor:crosshair}
 #board.t-select{cursor:default}
-#board.t-hand,#board.panning{cursor:grab}
-#board.grabbing{cursor:grabbing}
+#board.t-hand{cursor:grab}
+#board.panning{cursor:grab!important}
+#board.grabbing{cursor:grabbing!important}
 #board.t-text{cursor:text}
 #board.t-eraser,#board.t-laser{cursor:none}
 #board.over-sel{cursor:move}
@@ -291,7 +292,7 @@ dialog::backdrop{background:rgba(15,21,52,.35)}
     <p class="hint">Todo se guarda solo en este navegador. Para guardar una clase aparte (por alumno), usa <b>Archivo → Guardar clase en un archivo</b>.</p>
     <div class="keys">
       <kbd>V</kbd><span>Seleccionar, mover y cambiar tamaño. Doble clic en un texto o fórmula para editarlo.</span>
-      <kbd>H</kbd><span>Mano para moverte por la pizarra (o mantén la barra espaciadora).</span>
+      <kbd>H</kbd><span>Mano para moverte por la pizarra. También puedes arrastrar con el <b>clic derecho</b>, o mantener la <b>barra espaciadora</b> y arrastrar: al soltarla vuelves a la herramienta que tenías.</span>
       <kbd>P</kbd><span>Lápiz</span>
       <kbd>M</kbd><span>Resaltador</span>
       <kbd>E</kbd><span>Borrador: borra cada trazo que toques</span>
@@ -301,7 +302,7 @@ dialog::backdrop{background:rgba(15,21,52,.35)}
       <kbd>K</kbd><span>Puntero láser para señalar mientras explicas (no deja marca)</span>
       <kbd>Ctrl + Z</kbd><span>Deshacer · <kbd>Ctrl + Y</kbd> rehacer</span>
       <kbd>Supr</kbd><span>Eliminar lo seleccionado · <kbd>Ctrl + D</kbd> duplicar · <kbd>Ctrl + A</kbd> seleccionar todo</span>
-      <kbd>Rueda</kbd><span>Acercar o alejar hacia donde está el cursor (en tableta: pellizca con dos dedos). Para moverte: barra espaciadora + arrastrar, la mano, o <kbd>Shift</kbd> + rueda.</span>
+      <kbd>Rueda</kbd><span>Acercar o alejar hacia donde está el cursor (en tableta: pellizca con dos dedos). Para moverte: clic derecho y arrastrar, barra espaciadora + arrastrar, la mano, o <kbd>Shift</kbd> + rueda.</span>
       <kbd>0</kbd><span>Zoom al 100 % · <kbd>1</kbd> ver todo · <kbd>+</kbd> <kbd>−</kbd> acercar y alejar</span>
       <kbd>AvPág</kbd><span>Página siguiente · <kbd>RePág</kbd> anterior</span>
       <kbd>Ctrl + V</kbd><span>Pegar una imagen copiada (también puedes arrastrarla a la pizarra)</span>
@@ -654,7 +655,7 @@ cv.addEventListener('pointerdown',e=>{
   if(ptrs.size>1)return;
   e.preventDefault();
   const w=toWorld(p.x,p.y);pointerWorld=w;const z=pg().cam.z;
-  const pan=e.button===1||spaceDown||S.tool==='hand'||(e.pointerType==='touch'&&penSeen&&S.tool!=='select');
+  const pan=e.button===1||e.button===2||spaceDown||S.tool==='hand'||(e.pointerType==='touch'&&penSeen&&S.tool!=='select');
   if(pan){drag={k:'pan',sx:p.x,sy:p.y,ox:pg().cam.ox,oy:pg().cam.oy};cv.classList.add('grabbing');return}
   if(e.button===2)return;
   const t=S.tool,col=S.color,wd=WIDTHS[S.wi];
@@ -687,7 +688,7 @@ cv.addEventListener('pointermove',e=>{
   if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const c=pg().cam;const d=dist(a.x,a.y,b.x,b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
     const nz=clamp(pinch.z*d/pinch.d,.1,8);c.z=nz;c.ox=mx-(pinch.mx-pinch.ox)*nz/pinch.z;c.oy=my-(pinch.my-pinch.oy)*nz/pinch.z;updateZoom();requestRender();return}
   const w=toWorld(p.x,p.y);
-  if(e.pointerType!=='touch'||drag)pointerWorld=w;
+  if((e.pointerType!=="touch"||drag)&&!spaceDown&&!(drag&&drag.k==="pan"))pointerWorld=w;
   const z=pg().cam.z;
   if(!drag){
     if(S.tool==='select'){let cl='';if(S.sel.size){const b=unionBox([...S.sel]);if(b){const pd=6/z;if(Math.abs(w.x-(b.x+b.w+pd))<12/z&&Math.abs(w.y-(b.y+b.h+pd))<12/z)cl='over-handle';else if(w.x>=b.x&&w.x<=b.x+b.w&&w.y>=b.y&&w.y<=b.y+b.h)cl='over-sel'}}
@@ -935,7 +936,7 @@ document.addEventListener('keydown',e=>{
   if(mod&&k==='a'){e.preventDefault();setTool('select');S.sel=new Set(pg().objs);updateUI();requestRender();return}
   if(mod&&k==='s'){e.preventDefault();$('#fSave').click();return}
   if(mod)return;
-  if(e.key===' '){if(!spaceDown){spaceDown=true;cv.classList.add('panning')}e.preventDefault();return}
+  if(e.key===' '){e.preventDefault();if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();if(!spaceDown){spaceDown=true;cv.classList.add('panning');pointerWorld=null;requestRender()}return}
   if(e.key==='Delete'||e.key==='Backspace'){if(S.sel.size){e.preventDefault();deleteSel()}return}
   if(e.key==='Escape'){S.sel.clear();closeMenus();updateUI();requestRender();return}
   if(e.key==='PageDown'){e.preventDefault();goPage(S.cur+1);return}
@@ -948,7 +949,7 @@ document.addEventListener('keydown',e=>{
   if(S.sel.size&&e.key.startsWith('Arrow')){e.preventDefault();const s=e.shiftKey?20:2;const dx=e.key==='ArrowLeft'?-s:e.key==='ArrowRight'?s:0,dy=e.key==='ArrowUp'?-s:e.key==='ArrowDown'?s:0;
     const map=new Map();for(const o of S.sel){const c=clone(o);if(c.type!=='plot')translate(c,dx,dy);map.set(o,c)}const before=pg().objs.slice();pg().objs=pg().objs.map(o=>map.get(o)||o);S.sel=new Set(map.values());commit(before)}
 });
-document.addEventListener('keyup',e=>{if(e.key===' '){spaceDown=false;cv.classList.remove('panning')}});
+document.addEventListener('keyup',e=>{if(e.key===' '){if(spaceDown)e.preventDefault();spaceDown=false;cv.classList.remove('panning');requestRender()}});
 window.addEventListener('blur',()=>{spaceDown=false;cv.classList.remove('panning')});
 
 /* ================= descripciones emergentes ================= */
