@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classroom en vivo · Prof. Lewys Mármol</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mut:light-dark(#5f6b73,#9fb0ba);--line:light-dark(#dfe4e8,#26343c);--card:light-dark(#fff,#131f25);--soft:light-dark(#f6f8f9,#142128);--red:light-dark(#e3120b,#ff5a4e);--slate:light-dark(#2e6f8e,#7db8d4);--ok:#3f7d58;--run:#c27a14}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:20px max(4vw,16px) 0;border-bottom:1px solid var(--ink)}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:13px;padding:6px 12px 5px}
+.row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 20px;padding:12px 0 16px}
+h1{font:600 clamp(28px,4.4vw,44px)/1.05 Georgia,serif;margin:0;flex:1 1 260px;letter-spacing:-.02em}
+h1 span{color:var(--mut);font-weight:500}
+main{padding:18px max(4vw,16px) 48px;max-width:1300px;margin-inline:auto}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{min-height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:500}
+.btn:hover{border-color:var(--ink)}.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn[disabled]{opacity:.5;cursor:default}
+.mut{color:var(--mut);font-size:13px}
+.msg{padding:12px 14px;border-radius:10px;background:var(--soft);margin:0 0 16px}
+.msg.err{color:var(--red);background:color-mix(in srgb,var(--red) 9%,transparent)}
+.kps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:22px}
+.kp{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card);position:relative;overflow:hidden}
+.kp::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c,var(--line))}
+.kp span{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+.kp b{display:block;font:600 34px/1.1 Georgia,serif;font-variant-numeric:tabular-nums}
+.kp.bad{--c:var(--red)}.kp.bad b{color:var(--red)}.kp.run{--c:var(--run)}.kp.ok{--c:var(--ok)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:26px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card);display:grid;gap:10px;text-align:left}
+.card:hover,.card.on{border-color:var(--ink)}
+.card h3{font:600 20px/1.2 Georgia,serif;margin:0}
+.bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--soft);gap:2px}.bar i{display:block;height:100%}
+.st{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.st b{color:var(--ink);font-variant-numeric:tabular-nums}
+h2{font:600 24px/1.2 Georgia,serif;margin:28px 0 12px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:11px 14px;background:var(--card);margin-bottom:8px}
+.item b{font-weight:600}.item small{color:var(--mut)}
+.pill{font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.pill.bad{color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+.pill.run{color:var(--run);background:color-mix(in srgb,var(--run) 14%,transparent)}
+.pill.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+a{color:var(--slate);font-weight:600}
+.sp{flex:1}
+</style>
+</head>
+<body>
+<header>
+ <div class="tab">Classroom en vivo</div>
+ <div class="row">
+  <h1>Classroom <span>en vivo</span></h1>
+  <button id="go" class="btn pri">Conectar con Google Classroom</button>
+  <button id="ref" class="btn" hidden>Actualizar</button>
+  <button id="out" class="btn" hidden>Desconectar</button>
+ </div>
+</header>
+<main>
+ <p id="msg" class="msg">Pulsa «Conectar» e inicia sesión con tu cuenta @iberia.edu.do. Esta página solo lee Classroom: no publica, no califica ni modifica nada, y no guarda tus datos.</p>
+ <div id="out-area"></div>
+</main>
+<script>
+(()=>{
+const CLIENT_ID='222643111370-rm4bvb236umj4qnn5fcfgktsr3rqhugo.apps.googleusercontent.com';
+const SCOPES=['https://www.googleapis.com/auth/classroom.courses.readonly','https://www.googleapis.com/auth/classroom.rosters.readonly','https://www.googleapis.com/auth/classroom.coursework.students','https://www.googleapis.com/auth/classroom.student-submissions.students.readonly'].join(' ');
+const API='https://classroom.googleapis.com/v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token=null,tc=null,data=[],sel=null;
+const msg=(t,err)=>{const m=$('#msg');m.textContent=t;m.className='msg'+(err?' err':'');m.hidden=!t};
+
+async function api(path,params){
+ const u=new URL(API+path);Object.entries(params||{}).forEach(([k,v])=>u.searchParams.set(k,v));
+ const r=await fetch(u,{headers:{Authorization:'Bearer '+token}});
+ if(!r.ok){let d='';try{d=(await r.json()).error.message}catch(e){}const e=new Error(d||('Error '+r.status));e.status=r.status;throw e}
+ return r.json();
+}
+async function all(path,key,params){
+ let out=[],tok='';
+ do{const p={pageSize:100,...(params||{})};if(tok)p.pageToken=tok;const j=await api(path,p);out=out.concat(j[key]||[]);tok=j.nextPageToken||''}while(tok);
+ return out;
+}
+const dueKey=w=>w.dueDate?`${w.dueDate.year}-${String(w.dueDate.month).padStart(2,'0')}-${String(w.dueDate.day).padStart(2,'0')}`:'';
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const fmt=k=>{if(!k)return 'sin fecha';const [y,m,d]=k.split('-').map(Number);return d+' '+['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][m-1]};
+
+async function load(){
+ msg('Leyendo tus cursos de Classroom…');$('#out-area').innerHTML='';
+ try{
+  const courses=await all('/courses','courses',{teacherId:'me',courseStates:'ACTIVE'});
+  if(!courses.length){msg('No encontré cursos activos donde seas docente.');return}
+  data=[];
+  for(const c of courses){
+   msg('Leyendo '+c.name+'…');
+   const [work,subs,students]=await Promise.all([
+    all(`/courses/${c.id}/courseWork`,'courseWork',{orderBy:'dueDate desc'}).catch(()=>[]),
+    all(`/courses/${c.id}/courseWork/-/studentSubmissions`,'studentSubmissions').catch(()=>[]),
+    all(`/courses/${c.id}/students`,'students').catch(()=>[])
+   ]);
+   const by={};subs.forEach(s=>(by[s.courseWorkId]=by[s.courseWorkId]||[]).push(s));
+   const items=work.map(w=>{
+    const L=by[w.id]||[],graded=L.filter(s=>s.assignedGrade!==undefined).length,
+     turned=L.filter(s=>s.state==='TURNED_IN'&&s.assignedGrade===undefined).length,
+     missing=L.filter(s=>['NEW','CREATED','RECLAIMED_BY_STUDENT'].includes(s.state)).length;
+    return{id:w.id,title:w.title||'(sin título)',type:w.workType,pts:w.maxPoints||0,due:dueKey(w),link:w.alternateLink,total:L.length,graded,turned,missing,state:w.state};
+   }).filter(i=>i.state==='PUBLISHED');
+   data.push({id:c.id,name:c.name,section:c.section||'',n:students.length,link:c.alternateLink,items});
+  }
+  sel=data[0].id;msg('');draw();
+  $('#go').hidden=true;$('#ref').hidden=false;$('#out').hidden=false;
+ }catch(e){
+  if(e.status===401){token=null;msg('La sesión caducó. Vuelve a conectar.',true);$('#go').hidden=false;$('#ref').hidden=$('#out').hidden=true}
+  else msg('No se pudo leer Classroom: '+e.message,true);
+ }
+}
+function draw(){
+ const T={turned:0,missing:0,graded:0};
+ data.forEach(c=>c.items.forEach(i=>{T.turned+=i.turned;T.missing+=i.missing;T.graded+=i.graded}));
+ const bar=(g,t,m)=>{const tot=Math.max(1,g+t+m);return `<div class="bar"><i style="width:${g/tot*100}%;background:var(--ok)"></i><i style="width:${t/tot*100}%;background:var(--red)"></i><i style="width:${m/tot*100}%;background:var(--run)"></i></div>`};
+ let h=`<div class="kps"><div class="kp bad"><span>Por calificar</span><b>${T.turned}</b></div><div class="kp run"><span>Sin entregar</span><b>${T.missing}</b></div><div class="kp ok"><span>Calificados</span><b>${T.graded}</b></div></div><div class="cards">`;
+ h+=data.map(c=>{const g=c.items.reduce((a,i)=>a+i.graded,0),t=c.items.reduce((a,i)=>a+i.turned,0),m=c.items.reduce((a,i)=>a+i.missing,0);
+  return `<button class="card ${c.id===sel?'on':''}" data-c="${esc(c.id)}"><h3>${esc(c.name)}</h3><span class="mut">${esc(c.section)}${c.section?' · ':''}${c.n} estudiantes · ${c.items.length} trabajos</span>${bar(g,t,m)}<div class="st"><span><b>${t}</b> por calificar</span><span><b>${m}</b> sin entregar</span><span><b>${g}</b> calificados</span></div></button>`}).join('')+'</div>';
+ const c=data.find(x=>x.id===sel);
+ if(c){h+=`<h2>${esc(c.name)} <a href="${esc(c.link)}" target="_blank" rel="noopener" style="font:600 14px system-ui">Abrir en Classroom ↗</a></h2>`;
+  const td=today();
+  h+=c.items.length?c.items.map(i=>{const late=i.due&&i.due<td&&i.turned>0,k=i.turned?(late?'bad':'run'):(i.graded&&!i.missing?'ok':'run'),l=i.turned?i.turned+' por calificar':i.missing?i.missing+' sin entregar':'Al día';
+   return `<div class="item"><div><b>${esc(i.title)}</b><br><small>${i.pts?i.pts+' pts · ':''}vence ${fmt(i.due)} · ${i.graded}/${i.total} calificados · <a href="${esc(i.link)}" target="_blank" rel="noopener">Abrir ↗</a></small></div><span class="pill ${k}">${l}</span></div>`}).join(''):'<p class="mut">Este curso aún no tiene trabajos publicados.</p>';
+ }
+ $('#out-area').innerHTML=h;
+}
+$('#out-area').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){sel=b.dataset.c;draw()}});
+
+function init(){
+ if(!(window.google&&google.accounts&&google.accounts.oauth2))return setTimeout(init,300);
+ tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,hd:'iberia.edu.do',
+  callback:r=>{if(r.error){msg('No se pudo iniciar sesión: '+(r.error_description||r.error),true);return}token=r.access_token;load()},
+  error_callback:e=>msg(e.type==='popup_closed'?'Cerraste la ventana de Google antes de terminar.':'No se pudo abrir la ventana de Google ('+(e.type||'error')+'). Permite las ventanas emergentes para esta página.',true)});
+ $('#go').disabled=false;
+}
+$('#go').disabled=true;
+$('#go').onclick=()=>tc&&tc.requestAccessToken({prompt:''});
+$('#ref').onclick=()=>token&&load();
+$('#out').onclick=()=>{if(token&&google.accounts.oauth2.revoke)google.accounts.oauth2.revoke(token,()=>{});token=null;data=[];$('#out-area').innerHTML='';$('#go').hidden=false;$('#ref').hidden=$('#out').hidden=true;msg('Desconectado. Pulsa «Conectar» cuando quieras volver.')};
+init();
+})();
+</script>
+</body>
+</html>
