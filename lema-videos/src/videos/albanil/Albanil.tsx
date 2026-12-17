@@ -37,8 +37,8 @@ export const Albanil: React.FC = () => {
 
   return (
     <AbsoluteFill style={{background: c.cielo}}>
-      <ThreeCanvas width={ancho} height={alto} shadows camera={{fov: 40}}>
-        <World cam={cam}>
+      <ThreeCanvas width={ancho} height={alto} shadows="soft" camera={{fov: 40}}>
+        <World cam={cam} t={f / fps}>
           <Estaca p={A} alto={progreso(f, F(E.estacaA), 8)} />
           <Estaca p={B} alto={progreso(f, F(E.estacaB), 8)} />
           <Estaca p={C} alto={progreso(f, F(E.estacaC), 8)} />
