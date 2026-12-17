@@ -17,7 +17,10 @@ void main(){
   vec3 c = mix(cOsc, cMed, smoothstep(0.25, 0.65, w));
   c = mix(c, cCla, smoothstep(0.62, 0.8, ondas)*0.6);
   float brillo = smoothstep(0.78, 0.86, ondas) * smoothstep(0.4, 0.7, w);
-  c += vec3(0.9,0.95,0.9) * brillo * 0.45;
+  c += vec3(0.85,0.97,0.95) * brillo * 0.7;
+  // destellos finos que corren con la corriente
+  float chispa = smoothstep(0.86, 0.9, fbm(p*vec2(5.0,14.0) + vec2(uT*0.9, 3.0)));
+  c += vec3(1.0) * chispa * 0.35;
   // orillas un poco más claras (agua poco profunda)
   float orilla = 1.0 - smoothstep(0.0, 0.12, min(vUv.y, 1.0 - vUv.y));
   c = mix(c, cCla, orilla*0.45);

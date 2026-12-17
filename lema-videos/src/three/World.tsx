@@ -6,6 +6,7 @@ import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeomet
 import {theme} from '../theme';
 import {texturaCampo, texturaObra, texturaCielo, texturaDetalle, materialSuelo, fbm} from './texturas';
 import {Water} from './Water';
+import {geoCopa} from './Copa';
 const C = theme.color;
 // Generador pseudoaleatorio fijo: la escena es idéntica en cada fotograma
 const rnd = (s: number) => { const x = Math.sin(s * 127.1 + 1.3) * 43758.5453; return x - Math.floor(x); };
@@ -44,40 +45,20 @@ const esfera = (r: number) => {
   if (!geoCache.has(k)) geoCache.set(k, new THREE.SphereGeometry(k / 1000, 32, 24));
   return geoCache.get(k)!;
 };
-// Árbol tipo «bola»: copa hecha de esferas suaves
-const Arbol: React.FC<{p: [number, number, number]; s: number; colores: readonly string[]; semilla: number; bolas?: number}> = ({p, s, colores, semilla, bolas = 13}) => {
-  const copa = useMemo(() => Array.from({length: bolas}, (_, i) => {
-    const a = rnd(semilla + i) * Math.PI * 2, r = rnd(semilla + i * 3) * 0.75;
-    return {x: Math.cos(a) * r, y: 2.3 + (rnd(semilla + i * 7) - 0.3) * (bolas > 30 ? 1.5 : 1.1), z: Math.sin(a) * r,
-      rad: (bolas > 30 ? 0.24 : bolas > 16 ? 0.38 : 0.45) + rnd(semilla + i * 5) * (bolas > 30 ? 0.16 : 0.25), c: colores[Math.floor(rnd(semilla + i * 11) * colores.length)]};
-  }), [semilla, bolas, colores]);
-  return (
-    <group position={p} scale={s}>
-      <mesh position={[0, 0.9, 0]} castShadow receiveShadow><cylinderGeometry args={[0.1, 0.17, 1.9, 16]} /><meshStandardMaterial color={C.madera} roughness={0.9} /></mesh>
-      {copa.map((b, i) => (
-        <mesh key={i} position={[b.x, b.y, b.z]} geometry={esfera(b.rad)} castShadow receiveShadow>
-          <meshStandardMaterial color={b.c} roughness={0.85} />
-        </mesh>
-      ))}
-    </group>
-  );
-};
-// Arbusto: una masa compacta de esferas suaves del mismo tono
-const Arbusto: React.FC<{p: [number, number, number]; s: number; semilla: number}> = ({p, s, semilla}) => {
-  const color = new THREE.Color(C.arbolVerde[semilla % C.arbolVerde.length]).multiplyScalar(0.9 + rnd(semilla + 1) * 0.2);
-  return (
-    <group position={p} scale={s}>
-      {Array.from({length: 4}, (_, i) => {
-        const a = (i / 4) * Math.PI * 2 + rnd(semilla) * 3;
-        const centro = i === 0;
-        return <mesh key={i} position={centro ? [0, 0.32, 0] : [Math.cos(a) * 0.22, 0.2, Math.sin(a) * 0.22]}
-          geometry={esfera(centro ? 0.34 : 0.24)} castShadow receiveShadow>
-          <meshStandardMaterial color={color} roughness={0.9} />
-        </mesh>;
-      })}
-    </group>
-  );
-};
+// Árbol tipo «bola»: tronco + copa de una sola masa suave
+const matCopa = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.88});
+const Arbol: React.FC<{p: [number, number, number]; s: number; colores: readonly string[]; semilla: number; ancho?: number}> = ({p, s, colores, semilla, ancho = 1}) => (
+  <group position={p} scale={s}>
+    <mesh position={[0, 0.9, 0]} castShadow receiveShadow><cylinderGeometry args={[0.1, 0.17, 1.9, 16]} /><meshStandardMaterial color={C.madera} roughness={0.9} /></mesh>
+    <mesh position={[0, 2.45, 0]} scale={[1.05 * ancho, 0.95, 1.05 * ancho]} rotation-y={semilla} geometry={geoCopa(semilla, colores)} material={matCopa} castShadow receiveShadow />
+  </group>
+);
+// Arbusto: masa compacta y suave
+const Arbusto: React.FC<{p: [number, number, number]; s: number; semilla: number}> = ({p, s, semilla}) => (
+  <mesh position={[p[0], 0.28 * s, p[2]]} scale={[0.55 * s, 0.4 * s, 0.5 * s]} rotation-y={semilla}
+    geometry={geoCopa(100 + (semilla % 6), [C.arbolVerde[semilla % 4], C.arbolVerde[(semilla + 1) % 4], C.arbolVerde[(semilla + 2) % 4]], 0.22, 1.8)}
+    material={matCopa} castShadow receiveShadow />
+);
 // Estaca de madera con punta y franjas roja y blanca
 export const Estaca: React.FC<{p: [number, number, number]; alto: number}> = ({p, alto}) => alto <= 0.001 ? null : (
   <group position={p} scale={[1, alto, 1]}>
@@ -148,10 +129,10 @@ export const World: React.FC<React.PropsWithChildren<{cam: THREE.PerspectiveCame
 
   return (
     <>
-      <hemisphereLight args={['#EAF2EC', '#78805A', 0.9]} />
-      <directionalLight position={[-9, 12, 7]} intensity={2.3} color="#FFEFD6" castShadow
+      <hemisphereLight args={['#E8EEE6', '#6A6E48', 0.55]} />
+      <directionalLight position={[-10, 9, 5]} intensity={3.1} color="#FFDDA8" castShadow
         shadow-mapSize={[4096, 4096]} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={18} shadow-camera-bottom={-18}
-        shadow-camera-far={60} shadow-bias={-0.0004} shadow-normalBias={0.02} shadow-radius={6} />
+        shadow-camera-far={60} shadow-bias={-0.0004} shadow-normalBias={0.02} shadow-radius={4} />
       {/* campo de pasto con manchas y orillas */}
       <mesh rotation-x={-Math.PI / 2} receiveShadow material={tx.campo}><planeGeometry args={[120, 120]} /></mesh>
       {/* tierra apisonada de la obra, fundida con el pasto */}
@@ -163,9 +144,9 @@ export const World: React.FC<React.PropsWithChildren<{cam: THREE.PerspectiveCame
           <meshStandardMaterial color={C.montana} roughness={1} /></mesh>
       ))}
       {/* árbol protagonista otoñal en la otra orilla y árboles verdes */}
-      <Arbol p={[-0.8, 0, -14.2]} s={1.9} colores={C.arbolOtono} semilla={3} bolas={70} />
+      <Arbol p={[-0.8, 0, -14.2]} s={1.9} colores={C.arbolOtono} semilla={3} ancho={1.1} />
       {[[-6, -15], [4, -16], [8, -13.5], [-11, -14], [13, -17], [-3.5, -19], [1.5, -21], [-8, -20], [10, -20], [12, -3], [-11, 1], [14, 5]].map(([x, z], i) => (
-        <Arbol key={i} p={[x, 0, z]} s={1.1 + rnd(i) * 0.6} colores={C.arbolVerde} semilla={20 + i * 13} />
+        <Arbol key={i} p={[x, 0, z]} s={1.1 + rnd(i) * 0.6} colores={[C.arbolVerde[i % 4], C.arbolVerde[(i + 1) % 4], C.arbolVerde[(i + 3) % 4]]} semilla={20 + i * 13} />
       ))}
       {deco.arbustos.map((a, i) => <Arbusto key={i} p={[a.x, 0, a.z]} s={a.s} semilla={i * 7 + 1} />)}
       {deco.piedras.map((p, i) => (

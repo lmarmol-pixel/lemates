@@ -12,7 +12,7 @@ export const theme = {
     rellenoTri: 'rgba(63,224,168,0.30)',
     oscuro: '#0E292C',
     // mundo 3D
-    // medidos en LeMa-Rio (percentiles 15/50/85)
+    // medidos en LeMa-Rio (percentiles 15/50/85); agua: zona sin gráficos, percentiles 10/50/90
     cielo: '#C4C8B3',
     cieloAlto: '#A9C2BC',
     pasto: '#7F8F5A',
@@ -20,14 +20,14 @@ export const theme = {
     pastoClaro: '#A6AB6C',
     tierra: '#C4B89A',
     tierraOscura: '#A0927A',
-    agua: '#2B828B',
-    aguaOscura: '#176872',
-    aguaClara: '#62A9AA',
+    agua: '#15707C',
+    aguaOscura: '#0E6372',
+    aguaClara: '#2A939A',
     montana: '#8E9890',
     madera: '#9A6B3F',
     rojoEstaca: '#D9412B',
     arbolVerde: ['#4F7A3A', '#6F9240', '#3B6638', '#8FA04A'],
-    arbolOtono: ['#F08A24', '#F5B82E', '#D9482A'],
+    arbolOtono: ['#D9482A', '#F08A24', '#F5B82E', '#F7CF4A'],
     ladrillo: '#B5542F',
   },
   fuente: {
