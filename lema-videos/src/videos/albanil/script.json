@@ -1,0 +1,217 @@
+{
+  "titulo": "El truco del albañil (3-4-5)",
+  "audio": null,
+  "duracion": 19,
+  "puntos": {
+    "A": [
+      0,
+      0,
+      0
+    ],
+    "B": [
+      3,
+      0,
+      0
+    ],
+    "C": [
+      0,
+      0,
+      -4
+    ]
+  },
+  "camaras": [
+    {
+      "t": 0.0,
+      "pos": [
+        3.6,
+        1.7,
+        5.2
+      ],
+      "mira": [
+        0.8,
+        0.6,
+        -3
+      ]
+    },
+    {
+      "t": 4.6,
+      "pos": [
+        3.4,
+        2.2,
+        4.4
+      ],
+      "mira": [
+        1.0,
+        0.2,
+        -2
+      ]
+    },
+    {
+      "t": 5.6,
+      "pos": [
+        5.0,
+        6.5,
+        4.0
+      ],
+      "mira": [
+        1.5,
+        0,
+        -2
+      ]
+    },
+    {
+      "t": 9.2,
+      "pos": [
+        4.2,
+        8.0,
+        3.0
+      ],
+      "mira": [
+        1.5,
+        0,
+        -1.8
+      ]
+    },
+    {
+      "t": 10.4,
+      "pos": [
+        1.5,
+        13,
+        -0.7
+      ],
+      "mira": [
+        1.5,
+        0,
+        -1.2
+      ]
+    },
+    {
+      "t": 16.6,
+      "pos": [
+        1.5,
+        13,
+        -0.7
+      ],
+      "mira": [
+        1.5,
+        0,
+        -1.2
+      ]
+    },
+    {
+      "t": 17.8,
+      "pos": [
+        5.5,
+        2.4,
+        4.5
+      ],
+      "mira": [
+        1.2,
+        0.2,
+        -2
+      ]
+    }
+  ],
+  "bloques": [
+    {
+      "t": 0.0,
+      "fin": 2.4,
+      "texto": "¿CÓMO HACE UN ALBAÑIL",
+      "clave": [
+        "ALBAÑIL"
+      ]
+    },
+    {
+      "t": 2.4,
+      "fin": 4.6,
+      "texto": "UNA ESQUINA PERFECTA?",
+      "clave": [
+        "ESQUINA"
+      ]
+    },
+    {
+      "t": 4.6,
+      "fin": 7.0,
+      "texto": "MIDE 3 METROS POR UNA PARED",
+      "clave": [
+        "3 METROS"
+      ]
+    },
+    {
+      "t": 7.0,
+      "fin": 9.4,
+      "texto": "Y 4 METROS POR LA OTRA",
+      "clave": [
+        "4 METROS"
+      ]
+    },
+    {
+      "t": 9.4,
+      "fin": 11.8,
+      "texto": "LA DIAGONAL DEBE DAR 5",
+      "clave": [
+        "DIAGONAL"
+      ]
+    },
+    {
+      "t": 11.8,
+      "fin": 14.2,
+      "texto": "¿POR QUÉ? ¡PITÁGORAS!",
+      "clave": [
+        "PITÁGORAS"
+      ]
+    },
+    {
+      "t": 14.2,
+      "fin": 16.6,
+      "texto": "ÁNGULO RECTO GARANTIZADO",
+      "clave": [
+        "RECTO"
+      ]
+    },
+    {
+      "t": 16.6,
+      "fin": 19.0,
+      "texto": "GUARDA ESTE TRUCO",
+      "clave": [
+        "GUARDA"
+      ]
+    }
+  ],
+  "eventos": {
+    "estacaA": 2.6,
+    "pregunta": 3.2,
+    "preguntaFin": 9.4,
+    "estacaB": 4.8,
+    "lineaAB": 5.0,
+    "etiqueta3": 5.6,
+    "tagPared": [
+      5.0,
+      7.0
+    ],
+    "estacaC": 7.2,
+    "lineaAC": 7.3,
+    "etiqueta4": 8.0,
+    "lineaBC": 9.6,
+    "bcConfirmada": 11.0,
+    "etiqueta5": 11.0,
+    "relleno": 11.2,
+    "ecuacion": [
+      [
+        12.2,
+        "3^2+4^2 \\overset{?}{=} 5^2"
+      ],
+      [
+        13.2,
+        "9+16=25\\;\\checkmark"
+      ]
+    ],
+    "recto": 14.4,
+    "resultado": 14.6,
+    "resultadoTex": "\\angle A = 90^\\circ",
+    "tagReciproco": [
+      14.6,
+      16.6
+    ]
+  }
+}
